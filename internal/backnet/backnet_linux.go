@@ -52,14 +52,14 @@ func New(log *logx.Logger) *Host { return &Host{log: log, held: map[netip.Addr]b
 func (h *Host) Prepare() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if ifc, err := net.InterfaceByName(Interface); err == nil {
-		if err := iface.DeleteAsRoot(ifc.Index); err != nil {
+	if _, err := net.InterfaceByName(Interface); err == nil {
+		if err := iface.DeleteAsRoot(Interface); err != nil {
 			return fmt.Errorf("removing the %s an earlier run left: %w", Interface, err)
 		}
 		h.log.Warn("removed the "+Interface+" an earlier run left, with its VIPs", "interface", Interface)
 	}
-	if ifc, err := net.InterfaceByName(TunnelInterface); err == nil {
-		if err := iface.DeleteAsRoot(ifc.Index); err != nil {
+	if _, err := net.InterfaceByName(TunnelInterface); err == nil {
+		if err := iface.DeleteAsRoot(TunnelInterface); err != nil {
 			return fmt.Errorf("removing the %s an earlier run left: %w", TunnelInterface, err)
 		}
 		h.log.Warn("removed the "+TunnelInterface+" an earlier run left", "interface", TunnelInterface)
@@ -70,7 +70,7 @@ func (h *Host) Prepare() error {
 		}
 		h.log.Warn("removed the nftables table an earlier run left", "table", "inet "+nft.Table)
 	}
-	if err := iface.AddDummyAsRoot(Interface, iface.NoARP); err != nil {
+	if _, err := iface.AddDummyAsRoot(Interface, iface.NoARP); err != nil {
 		return fmt.Errorf("creating %s: %w (is the dummy module available?)", Interface, err)
 	}
 	ifc, err := net.InterfaceByName(Interface)
@@ -97,6 +97,16 @@ func (h *Host) Prepare() error {
 	return nil
 }
 
+// vipOptions are how a VIP goes on thelb0: theLB's address protocol and -
+// IPv6 - no duplicate address detection (every backend has the VIP).
+func vipOptions(a netip.Addr) []addr.Option {
+	opts := []addr.Option{addr.On(Interface), addr.Proto(ctlnet.Proto)}
+	if a.Is6() {
+		opts = append(opts, addr.NoDAD)
+	}
+	return opts
+}
+
 // Hold makes thelb0 hold exactly vips.
 func (h *Host) Hold(vips []netip.Addr) error {
 	h.mu.Lock()
@@ -108,7 +118,7 @@ func (h *Host) Hold(vips []netip.Addr) error {
 	var errs []error
 	for a := range h.held {
 		if !want[a] {
-			if err := addr.DeleteAsRoot(h.index, netip.PrefixFrom(a, a.BitLen())); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
+			if err := addr.DeleteAsRoot(a, addr.On(Interface)); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
 				errs = append(errs, fmt.Errorf("removing %s from %s: %w", a, Interface, err))
 				continue
 			}
@@ -120,11 +130,7 @@ func (h *Host) Hold(vips []netip.Addr) error {
 		if h.held[a] {
 			continue
 		}
-		var flags uint32
-		if a.Is6() {
-			flags = addr.NoDAD
-		}
-		if err := addr.AddAsRoot(h.index, netip.PrefixFrom(a, a.BitLen()), addr.Options{Label: "", Proto: ctlnet.Proto, Flags: flags}); err != nil && !errors.Is(err, syscall.EEXIST) {
+		if err := addr.AddAsRoot(netip.PrefixFrom(a, a.BitLen()), vipOptions(a)...); err != nil && !errors.Is(err, syscall.EEXIST) {
 			errs = append(errs, fmt.Errorf("adding %s to %s: %w", a, Interface, err))
 			continue
 		}
@@ -188,8 +194,8 @@ func (h *Host) Tunnel(on bool) error {
 		return nil
 	}
 	if !on {
-		if ifc, err := net.InterfaceByName(TunnelInterface); err == nil {
-			if err := iface.DeleteAsRoot(ifc.Index); err != nil {
+		if _, err := net.InterfaceByName(TunnelInterface); err == nil {
+			if err := iface.DeleteAsRoot(TunnelInterface); err != nil {
 				return fmt.Errorf("removing %s: %w", TunnelInterface, err)
 			}
 		}
@@ -197,7 +203,7 @@ func (h *Host) Tunnel(on bool) error {
 		h.log.OK("interface removed", "interface", TunnelInterface)
 		return nil
 	}
-	if err := iface.AddIPIPExternalAsRoot(TunnelInterface); err != nil && !errors.Is(err, syscall.EEXIST) {
+	if _, err := iface.AddIPIPExternalAsRoot(TunnelInterface); err != nil && !errors.Is(err, syscall.EEXIST) {
 		return fmt.Errorf("creating %s: %w (is the ipip module available?)", TunnelInterface, err)
 	}
 	// thelbt0's own parameter goes with it; the one for all interfaces is
@@ -220,11 +226,7 @@ func (h *Host) Tunnel(on bool) error {
 
 // addTunnelAddr gives thelbt0 its address, if it lacks it.
 func addTunnelAddr() error {
-	ifc, err := net.InterfaceByName(TunnelInterface)
-	if err != nil {
-		return err
-	}
-	if err := addr.AddAsRoot(ifc.Index, tunnelAddr, addr.Options{Label: TunnelInterface + ":thelb", Proto: ctlnet.Proto, Flags: 0}); err != nil && !errors.Is(err, syscall.EEXIST) {
+	if err := addr.AddAsRoot(tunnelAddr, addr.On(TunnelInterface), addr.Label(TunnelInterface+":thelb"), addr.Proto(ctlnet.Proto)); err != nil && !errors.Is(err, syscall.EEXIST) {
 		return fmt.Errorf("adding %s to %s: %w", tunnelAddr.Addr(), TunnelInterface, err)
 	}
 	return nil
@@ -258,7 +260,7 @@ func (h *Host) Repair() ([]string, error) {
 	var errs []error
 	ifc, err := net.InterfaceByName(Interface)
 	if err != nil {
-		if err := iface.AddDummyAsRoot(Interface, iface.NoARP); err != nil {
+		if _, err := iface.AddDummyAsRoot(Interface, iface.NoARP); err != nil {
 			return nil, fmt.Errorf("creating %s again: %w", Interface, err)
 		}
 		if ifc, err = net.InterfaceByName(Interface); err != nil {
@@ -281,11 +283,7 @@ func (h *Host) Repair() ([]string, error) {
 		if on[a] {
 			continue
 		}
-		var flags uint32
-		if a.Is6() {
-			flags = addr.NoDAD
-		}
-		if err := addr.AddAsRoot(h.index, netip.PrefixFrom(a, a.BitLen()), addr.Options{Label: "", Proto: ctlnet.Proto, Flags: flags}); err != nil && !errors.Is(err, syscall.EEXIST) {
+		if err := addr.AddAsRoot(netip.PrefixFrom(a, a.BitLen()), vipOptions(a)...); err != nil && !errors.Is(err, syscall.EEXIST) {
 			errs = append(errs, fmt.Errorf("adding %s to %s again: %w", a, Interface, err))
 			continue
 		}
@@ -305,7 +303,7 @@ func (h *Host) Repair() ([]string, error) {
 	if h.tunnel {
 		rp := "net/ipv4/conf/" + TunnelInterface + "/rp_filter"
 		if _, err := net.InterfaceByName(TunnelInterface); err != nil {
-			if err := iface.AddIPIPExternalAsRoot(TunnelInterface); err != nil && !errors.Is(err, syscall.EEXIST) {
+			if _, err := iface.AddIPIPExternalAsRoot(TunnelInterface); err != nil && !errors.Is(err, syscall.EEXIST) {
 				errs = append(errs, fmt.Errorf("creating %s again: %w", TunnelInterface, err))
 			} else if err := sysctl.Write(rp, "0"); err != nil {
 				errs = append(errs, err)
@@ -368,8 +366,8 @@ func (h *Host) Restore() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.tunnel {
-		if ifc, err := net.InterfaceByName(TunnelInterface); err == nil {
-			if err := iface.DeleteAsRoot(ifc.Index); err != nil {
+		if _, err := net.InterfaceByName(TunnelInterface); err == nil {
+			if err := iface.DeleteAsRoot(TunnelInterface); err != nil {
 				h.log.Error("removing "+TunnelInterface+" failed", "error", err)
 			} else {
 				h.log.OK("interface removed", "interface", TunnelInterface)
@@ -386,7 +384,7 @@ func (h *Host) Restore() {
 		h.maps, h.clamps = nil, nil
 	}
 	if h.index != 0 {
-		if err := iface.DeleteAsRoot(h.index); err != nil {
+		if err := iface.DeleteAsRoot(Interface); err != nil {
 			h.log.Error("removing "+Interface+" failed", "error", err)
 		} else {
 			h.log.OK("interface removed", "interface", Interface)

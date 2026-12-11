@@ -78,11 +78,11 @@ func (n *Net) leaseLocked() time.Duration {
 // is killed, or hangs, stops renewing, and the kernel removes the VIP by itself
 // when the lease lapses - nothing is left answering for it. n.mu is held.
 func (n *Net) put() error {
-	var flags uint32
+	opts := []addr.Option{addr.On(n.ifc.Name), addr.Label(n.label()), addr.Proto(Proto)}
 	if n.vip.Is6() {
-		flags = addr.NoDAD // the cluster, not DAD, keeps the VIP unique
+		opts = append(opts, addr.NoDAD) // the cluster, not DAD, keeps the VIP unique
 	}
-	if err := addr.PutAsRoot(n.ifc.Index, n.prefix(), addr.Options{Label: n.label(), Proto: Proto, Flags: flags}, n.leaseLocked()); err != nil {
+	if err := addr.PutAsRoot(n.prefix(), n.leaseLocked(), opts...); err != nil {
 		return fmt.Errorf("adding the control VIP to %s: %w", n.ifc.Name, err)
 	}
 	return nil
@@ -345,7 +345,7 @@ func (n *Net) Release() {
 	}
 	n.cancel()
 	n.renew()
-	if err := addr.DeleteAsRoot(n.ifc.Index, n.prefix()); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) && !errors.Is(err, syscall.ENOENT) {
+	if err := addr.DeleteAsRoot(n.vip, addr.On(n.ifc.Name)); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) && !errors.Is(err, syscall.ENOENT) {
 		n.log.Error("removing the control VIP failed", "vip", n.vip, "interface", n.ifc.Name, "error", err)
 	}
 	_ = n.ln.Close()
@@ -382,7 +382,7 @@ func (n *Net) Cleanup() error {
 		if !marked && !control {
 			continue
 		}
-		if err := addr.DeleteAsRoot(a.Index, a.Prefix); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
+		if err := addr.DeleteAsRoot(a.Prefix.Addr(), addr.On(name)); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
 			return fmt.Errorf("removing %s, which an earlier run left on %s: %w", a.Prefix.Addr(), name, err)
 		}
 		if control {
@@ -396,7 +396,7 @@ func (n *Net) Cleanup() error {
 
 // MACOf is the neighbour table's MAC address for ip, on the interface.
 func (n *Net) MACOf(ip netip.Addr) string {
-	e, ok, err := neigh.Lookup(n.ifc.Index, ip)
+	e, ok, err := neigh.Lookup(ip, neigh.On(n.ifc.Name))
 	if err != nil || !ok || e.State&(neigh.Failed|neigh.Incomplete) != 0 || len(e.MAC) == 0 {
 		return ""
 	}

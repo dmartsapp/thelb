@@ -48,11 +48,11 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 	saved := fullEvery
 	fullEvery = time.Hour // whole comparisons only when the test asks
 	t.Cleanup(func() { fullEvery = saved })
-	if err := iface.AddDummyAsRoot("lab0", iface.NoARP); err != nil {
+	if _, err := iface.AddDummyAsRoot("lab0", iface.NoARP); err != nil {
 		t.Fatal(err)
 	}
 	ifc, _ := net.InterfaceByName("lab0")
-	if err := addr.AddAsRoot(ifc.Index, netip.MustParsePrefix("198.18.0.1/24"), addr.Options{Label: "", Proto: 0, Flags: 0}); err != nil {
+	if err := addr.AddAsRoot(netip.MustParsePrefix("198.18.0.1/24"), addr.On(ifc.Name)); err != nil {
 		t.Fatal(err)
 	}
 	var out syncLog
@@ -110,7 +110,7 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 		return false
 	}
 	pinned := func() bool {
-		e, ok, err := neigh.Lookup(ifc.Index, b1)
+		e, ok, err := neigh.Lookup(b1, neigh.On(ifc.Name))
 		return err == nil && ok && e.State&neigh.Permanent != 0 && e.MAC.String() == "52:54:00:00:00:21"
 	}
 
@@ -134,10 +134,10 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 	if err := c.DelService(svc); err != nil {
 		t.Fatal(err)
 	}
-	if err := addr.DeleteAsRoot(ifc.Index, netip.PrefixFrom(vip, 32)); err != nil {
+	if err := addr.DeleteAsRoot(vip, addr.On(ifc.Name)); err != nil {
 		t.Fatal(err)
 	}
-	if err := neigh.UnpinAsRoot(ifc.Index, b1); err != nil {
+	if err := neigh.UnpinAsRoot(b1, neigh.On(ifc.Name)); err != nil {
 		t.Fatal(err)
 	}
 	apply(plan(3, false), false)
@@ -194,11 +194,11 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 // SyncState{} stops both.
 func TestRootSyncStartsAdoptsRepairsAndStops(t *testing.T) {
 	rootns.Enter(t)
-	if err := iface.AddDummyAsRoot("sync1", iface.NoARP); err != nil {
+	if _, err := iface.AddDummyAsRoot("sync1", iface.NoARP); err != nil {
 		t.Fatal(err)
 	}
 	ifc, _ := net.InterfaceByName("sync1")
-	if err := addr.AddAsRoot(ifc.Index, netip.MustParsePrefix("198.18.0.1/24"), addr.Options{Label: "", Proto: 0, Flags: 0}); err != nil {
+	if err := addr.AddAsRoot(netip.MustParsePrefix("198.18.0.1/24"), addr.On(ifc.Name)); err != nil {
 		t.Fatal(err)
 	}
 	someone, err := ipvs.OpenAsRoot() // another program, or a person with ipvsadm

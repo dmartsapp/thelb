@@ -57,15 +57,13 @@ func TestRootRepairPutsBackWhatWasRemoved(t *testing.T) {
 	}
 
 	// Someone removes the VIP, the table and thelbt0, and changes arp_ignore.
-	ifc, _ := net.InterfaceByName(Interface)
-	if err := addr.DeleteAsRoot(ifc.Index, netip.PrefixFrom(vip, 32)); err != nil {
+	if err := addr.DeleteAsRoot(vip, addr.On(Interface)); err != nil {
 		t.Fatal(err)
 	}
 	if err := nft.Remove(); err != nil {
 		t.Fatal(err)
 	}
-	tun, _ := net.InterfaceByName(TunnelInterface)
-	if err := iface.DeleteAsRoot(tun.Index); err != nil {
+	if err := iface.DeleteAsRoot(TunnelInterface); err != nil {
 		t.Fatal(err)
 	}
 	if err := sysctl.Write("net/ipv4/conf/all/arp_ignore", "0"); err != nil {
@@ -86,8 +84,7 @@ func TestRootRepairPutsBackWhatWasRemoved(t *testing.T) {
 	}
 
 	// thelb0 itself: created again, with its VIP.
-	ifc, _ = net.InterfaceByName(Interface)
-	if err := iface.DeleteAsRoot(ifc.Index); err != nil {
+	if err := iface.DeleteAsRoot(Interface); err != nil {
 		t.Fatal(err)
 	}
 	fixed, err = h.Repair()

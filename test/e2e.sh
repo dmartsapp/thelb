@@ -614,7 +614,9 @@ traffic_counted() {
 }
 check "--metrics: the traffic through it, by service, and each backend's connections now" "within 30 traffic_counted"
 grep -E '^thelb_(service|backend_connections_active)' "$tmp/metrics.d1" | head -6 | sed 's/^/      /'
-check "--debug: the leader logs each connection it forwards - the client, the service, the backend - and a director without it nothing" "logged $tmp/d1.svc.log 'DEBUG connection forwarded client=${NET4}.100:[0-9]+ service=web vip=$SVC:80 backend=b[123] to=${NET4}.3[123]:80 proto=tcp' && ! grep -q ' DEBUG ' $tmp/d2.svc.log"
+# The leader reads IPVS's connections once a second, so the lines come up to a
+# second after the requests: waited for.
+check "--debug: the leader logs each connection it forwards - the client, the service, the backend - and a director without it nothing" "within 5 logged $tmp/d1.svc.log 'DEBUG connection forwarded client=${NET4}.100:[0-9]+ service=web vip=$SVC:80 backend=b[123] to=${NET4}.3[123]:80 proto=tcp' && ! grep -q ' DEBUG ' $tmp/d2.svc.log"
 check "and a backend its own: a member, its offers' checks" "grep -qx 'thelb_member 1' $tmp/metrics.b1 && grep -qx 'thelb_offer_check_up{offer=\"web\",port=\"tcp/80\"} 1' $tmp/metrics.b1"
 check "status: the service up, 3 of 3" "on d2 $bin status vips | grep -qE '^ web +\| $SVC +\| tcp/80 +\| wrr +\| direct +\| 3 of 3'"
 check "status backends: both checks ok" "[ \$(on d1 $bin status backends | grep -c '| ok / ok |') = 3 ]"

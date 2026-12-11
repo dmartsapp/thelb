@@ -681,7 +681,7 @@ func link(f Facts) []Finding {
 	}
 	if f.VIP != "" && leaderMAC != "" && me != "" && f.Status.Cluster.Leader != me {
 		if vip, err := netip.ParseAddr(f.VIP); err == nil {
-			e, ok, err := neigh.Lookup(ifc.Index, vip)
+			e, ok, err := neigh.Lookup(vip, neigh.On(ifc.Name))
 			fd := Finding{Area: "link", Check: "gratuitous ARP", State: Info, Detail: "this node has no entry for the control VIP yet: nothing here has asked for it"}
 			switch {
 			case err != nil || !ok || len(e.MAC) == 0:

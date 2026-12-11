@@ -53,8 +53,8 @@ type heldVIP struct {
 }
 
 type pin struct {
-	index int
-	mac   string
+	name string // the interface
+	mac  string
 }
 
 // Plane is the data plane.
@@ -226,7 +226,7 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 	}
 	for a, old := range p.pins {
 		if x, ok := pins[a]; !ok || x.MAC != old.mac {
-			_ = neigh.UnpinAsRoot(old.index, a)
+			_ = neigh.UnpinAsRoot(a, neigh.On(old.name))
 			delete(p.pins, a)
 		}
 	}
@@ -235,7 +235,7 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 			if !full {
 				continue
 			}
-			if e, found, err := neigh.Lookup(held.index, a); err != nil || (found && e.State&neigh.Permanent != 0 && e.MAC.String() == held.mac) {
+			if e, found, err := neigh.Lookup(a, neigh.On(held.name)); err != nil || (found && e.State&neigh.Permanent != 0 && e.MAC.String() == held.mac) {
 				continue
 			}
 			delete(p.pins, a)
@@ -247,11 +247,11 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 			errs = append(errs, fmt.Errorf("pinning %s: %v %v", a, err, merr))
 			continue
 		}
-		if err := neigh.PinAsRoot(ifc.Index, a, mac); err != nil {
+		if err := neigh.PinAsRoot(a, mac, neigh.On(ifc.Name)); err != nil {
 			errs = append(errs, fmt.Errorf("pinning %s to %s: %w", a, x.MAC, err))
 			continue
 		}
-		p.pins[a] = pin{index: ifc.Index, mac: x.MAC}
+		p.pins[a] = pin{name: ifc.Name, mac: x.MAC}
 		p.log.OK("backend pinned", "address", a, "mac", x.MAC, "interface", x.Interface)
 	}
 	// IPVS.
@@ -400,7 +400,7 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 			errs = append(errs, fmt.Errorf("the VIP %s's interface %s: %w", a, ifname, err))
 			continue
 		}
-		if err := p.put(ifc.Index, ifname, a); err != nil {
+		if err := p.put(ifname, a); err != nil {
 			errs = append(errs, fmt.Errorf("adding the VIP %s to %s: %w", a, ifname, err))
 			continue
 		}
@@ -416,12 +416,19 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 // put adds a service VIP, or renews it, leased from the kernel: a leader that is
 // killed, or hangs, stops renewing, and its kernel removes the VIP when the
 // lease lapses - nothing is left answering for it.
-func (p *Plane) put(index int, ifname string, a netip.Addr) error {
-	var flags uint32
+func (p *Plane) put(ifname string, a netip.Addr) error {
+	return addr.PutAsRoot(netip.PrefixFrom(a, a.BitLen()), p.lease, vipOptions(ifname, a)...)
+}
+
+// vipOptions are how a service VIP goes on its interface: theLB's address
+// protocol, its label, and - IPv6 - no duplicate address detection: the
+// cluster, not DAD, keeps a VIP unique.
+func vipOptions(ifname string, a netip.Addr) []addr.Option {
+	opts := []addr.Option{addr.On(ifname), addr.Label(label(ifname, a)), addr.Proto(ctlnet.Proto)}
 	if a.Is6() {
-		flags = addr.NoDAD
+		opts = append(opts, addr.NoDAD)
 	}
-	return addr.PutAsRoot(index, netip.PrefixFrom(a, a.BitLen()), addr.Options{Label: label(ifname, a), Proto: ctlnet.Proto, Flags: flags}, p.lease)
+	return opts
 }
 
 // renew renews the lease of every service VIP held, every third of it - and
@@ -450,15 +457,28 @@ func (p *Plane) renew() {
 		}
 	}
 	var errs []error
-	leases := make([]addr.Lease, 0, len(p.vips))
-	for a, h := range p.vips {
-		var flags uint32
-		if a.Is6() {
-			flags = addr.NoDAD
-		}
-		leases = append(leases, addr.Lease{Index: h.index, Prefix: netip.PrefixFrom(a, a.BitLen()), Label: label(h.name, a), Proto: ctlnet.Proto, Flags: flags})
+	// One batch per interface and family: the options (interface, label,
+	// DAD) are the same within one.
+	type batch struct {
+		name string
+		v6   bool
 	}
-	failed, err := addr.PutAllAsRoot(leases, p.lease)
+	batches := map[batch][]netip.Prefix{}
+	for a, h := range p.vips {
+		b := batch{h.name, a.Is6()}
+		batches[b] = append(batches[b], netip.PrefixFrom(a, a.BitLen()))
+	}
+	failed := map[netip.Addr]error{}
+	err = nil // from here, the batches' error: List's only left present unknown
+	for b, ps := range batches {
+		f, berr := addr.PutAllAsRoot(ps, p.lease, vipOptions(b.name, ps[0].Addr())...)
+		for a, ferr := range f {
+			failed[a] = ferr
+		}
+		if berr != nil {
+			err = errors.Join(err, berr)
+		}
+	}
 	if err != nil {
 		errs = append(errs, err)
 	}
@@ -557,7 +577,7 @@ func (p *Plane) announce(ctx context.Context, ifc *net.Interface, a netip.Addr) 
 
 func (p *Plane) dropVIP(a netip.Addr, h heldVIP) {
 	h.cancel()
-	if err := addr.DeleteAsRoot(h.index, netip.PrefixFrom(a, a.BitLen())); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
+	if err := addr.DeleteAsRoot(a, addr.On(h.name)); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
 		p.log.Error("removing a service VIP failed", "vip", a, "interface", h.name, "error", err)
 	} else {
 		p.log.OK("service VIP released", "vip", a, "interface", h.name)
@@ -618,7 +638,7 @@ func (p *Plane) Clear() {
 		p.dropVIP(a, h)
 	}
 	for a, x := range p.pins {
-		_ = neigh.UnpinAsRoot(x.index, a)
+		_ = neigh.UnpinAsRoot(a, neigh.On(x.name))
 		delete(p.pins, a)
 	}
 	p.last, p.dirty = nil, false
@@ -747,11 +767,11 @@ func (p *Plane) Leftovers(plan director.Plan) error {
 		if err != nil {
 			continue
 		}
-		e, ok, err := neigh.Lookup(ifc.Index, x.Addr)
+		e, ok, err := neigh.Lookup(x.Addr, neigh.On(ifc.Name))
 		if err != nil || !ok || e.State&neigh.Permanent == 0 || e.MAC.String() != x.MAC {
 			continue
 		}
-		if err := neigh.UnpinAsRoot(ifc.Index, x.Addr); err != nil {
+		if err := neigh.UnpinAsRoot(x.Addr, neigh.On(ifc.Name)); err != nil {
 			errs = append(errs, err)
 			continue
 		}
