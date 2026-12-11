@@ -26,13 +26,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dmartsapp/go-net/addr"
+	"github.com/dmartsapp/go-net/ipvs"
+	"github.com/dmartsapp/go-net/neigh"
 	"github.com/dmartsapp/thelb/internal/announce"
 	"github.com/dmartsapp/thelb/internal/ctlnet"
 	"github.com/dmartsapp/thelb/internal/director"
 	"github.com/dmartsapp/thelb/internal/hostnet"
-	"github.com/dmartsapp/thelb/internal/ipvs"
 	"github.com/dmartsapp/thelb/internal/logx"
-	"github.com/dmartsapp/thelb/internal/netlink"
 	"github.com/dmartsapp/thelb/internal/sysctl"
 )
 
@@ -183,7 +184,7 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 
 	if len(plan.Services) > 0 {
 		if p.conn == nil {
-			c, err := ipvs.Open()
+			c, err := ipvs.OpenAsRoot()
 			if err != nil {
 				return err
 			}
@@ -225,7 +226,7 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 	}
 	for a, old := range p.pins {
 		if x, ok := pins[a]; !ok || x.MAC != old.mac {
-			_ = netlink.UnpinNeighbour(old.index, a)
+			_ = neigh.UnpinAsRoot(old.index, a)
 			delete(p.pins, a)
 		}
 	}
@@ -234,7 +235,7 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 			if !full {
 				continue
 			}
-			if e, found, err := netlink.Neighbour(held.index, a); err != nil || (found && e.State&netlink.NUDPermanent != 0 && e.MAC.String() == held.mac) {
+			if e, found, err := neigh.Lookup(held.index, a); err != nil || (found && e.State&neigh.Permanent != 0 && e.MAC.String() == held.mac) {
 				continue
 			}
 			delete(p.pins, a)
@@ -246,7 +247,7 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 			errs = append(errs, fmt.Errorf("pinning %s: %v %v", a, err, merr))
 			continue
 		}
-		if err := netlink.PinNeighbour(ifc.Index, a, mac); err != nil {
+		if err := neigh.PinAsRoot(ifc.Index, a, mac); err != nil {
 			errs = append(errs, fmt.Errorf("pinning %s to %s: %w", a, x.MAC, err))
 			continue
 		}
@@ -322,14 +323,14 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 					} else {
 						p.log.OK("IPVS destination added", "service", key, "backend", ap, "weight", d.Weight, "method", method(d))
 					}
-				case cur.Tunnel != d.Tunnel:
+				case cur.Forward != d.Forward:
 					// The forwarding method is the destination's: remove and add it again.
 					if err := p.conn.DelDest(ps.Service, cur); err != nil {
 						errs = append(errs, err)
 					} else if err := p.conn.AddDest(ps.Service, d); err != nil {
 						errs = append(errs, err)
 					} else {
-						p.log.OK("IPVS destination's method changed", "service", key, "backend", ap, "tunnel", d.Tunnel)
+						p.log.OK("IPVS destination's method changed", "service", key, "backend", ap, "tunnel", d.Forward == ipvs.Tunnel)
 					}
 				case cur.Weight != d.Weight:
 					if err := p.conn.UpdateDest(ps.Service, d); err != nil {
@@ -376,7 +377,7 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 	}
 	var present map[on]bool
 	if full && len(p.vips) > 0 {
-		if addrs, err := netlink.Addrs(); err == nil {
+		if addrs, err := addr.List(); err == nil {
 			present = map[on]bool{}
 			for _, x := range addrs {
 				present[on{x.Index, x.Prefix.Addr()}] = true
@@ -418,9 +419,9 @@ func (p *Plane) apply(plan director.Plan, full bool) error {
 func (p *Plane) put(index int, ifname string, a netip.Addr) error {
 	var flags uint32
 	if a.Is6() {
-		flags = netlink.IFANoDAD
+		flags = addr.NoDAD
 	}
-	return netlink.PutAddr(index, netip.PrefixFrom(a, a.BitLen()), label(ifname, a), ctlnet.Proto, flags, p.lease)
+	return addr.PutAsRoot(index, netip.PrefixFrom(a, a.BitLen()), addr.Options{Label: label(ifname, a), Proto: ctlnet.Proto, Flags: flags}, p.lease)
 }
 
 // renew renews the lease of every service VIP held, every third of it - and
@@ -442,22 +443,22 @@ func (p *Plane) renew() {
 		addr  netip.Addr
 	}
 	present := map[on]bool{}
-	addrs, err := netlink.Addrs()
+	addrs, err := addr.List()
 	if err == nil {
 		for _, x := range addrs {
 			present[on{x.Index, x.Prefix.Addr()}] = true
 		}
 	}
 	var errs []error
-	leases := make([]netlink.Lease, 0, len(p.vips))
+	leases := make([]addr.Lease, 0, len(p.vips))
 	for a, h := range p.vips {
 		var flags uint32
 		if a.Is6() {
-			flags = netlink.IFANoDAD
+			flags = addr.NoDAD
 		}
-		leases = append(leases, netlink.Lease{Index: h.index, Prefix: netip.PrefixFrom(a, a.BitLen()), Label: label(h.name, a), Proto: ctlnet.Proto, Flags: flags})
+		leases = append(leases, addr.Lease{Index: h.index, Prefix: netip.PrefixFrom(a, a.BitLen()), Label: label(h.name, a), Proto: ctlnet.Proto, Flags: flags})
 	}
-	failed, err := netlink.PutAddrs(leases, p.lease)
+	failed, err := addr.PutAllAsRoot(leases, p.lease)
 	if err != nil {
 		errs = append(errs, err)
 	}
@@ -533,7 +534,7 @@ func (p *Plane) ProbeAll(ctx context.Context, vips []director.PlanVIP) (map[neti
 }
 
 func method(d ipvs.Dest) string {
-	if d.Tunnel {
+	if d.Forward == ipvs.Tunnel {
 		return "tunnel"
 	}
 	return "direct"
@@ -556,7 +557,7 @@ func (p *Plane) announce(ctx context.Context, ifc *net.Interface, a netip.Addr) 
 
 func (p *Plane) dropVIP(a netip.Addr, h heldVIP) {
 	h.cancel()
-	if err := netlink.DelAddr(h.index, netip.PrefixFrom(a, a.BitLen())); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
+	if err := addr.DeleteAsRoot(h.index, netip.PrefixFrom(a, a.BitLen())); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
 		p.log.Error("removing a service VIP failed", "vip", a, "interface", h.name, "error", err)
 	} else {
 		p.log.OK("service VIP released", "vip", a, "interface", h.name)
@@ -582,7 +583,7 @@ func (p *Plane) Stats() map[string]ipvs.Stats {
 	p.statsMu.Lock()
 	defer p.statsMu.Unlock()
 	if p.statsConn == nil {
-		c, err := ipvs.Open()
+		c, err := ipvs.OpenAsRoot()
 		if err != nil {
 			return out
 		}
@@ -617,7 +618,7 @@ func (p *Plane) Clear() {
 		p.dropVIP(a, h)
 	}
 	for a, x := range p.pins {
-		_ = netlink.UnpinNeighbour(x.index, a)
+		_ = neigh.UnpinAsRoot(x.index, a)
 		delete(p.pins, a)
 	}
 	p.last, p.dirty = nil, false
@@ -644,7 +645,7 @@ func (p *Plane) Sync(s director.SyncState) error {
 		if !s.Master && !s.Backup && len(p.syncs) == 0 {
 			return nil // nothing started, nothing to stop: IPVS need not be there
 		}
-		c, err := ipvs.Open()
+		c, err := ipvs.OpenAsRoot()
 		if err != nil {
 			return err
 		}
@@ -708,7 +709,7 @@ func (p *Plane) Leftovers(plan director.Plan) error {
 	defer p.mu.Unlock()
 	var errs []error
 	if len(plan.Services) > 0 || len(plan.Pools) > 0 {
-		c, err := ipvs.Open()
+		c, err := ipvs.OpenAsRoot()
 		if err == nil {
 			// The cluster's services, wherever their VIPs are; and any service
 			// on a pool's address - theLB's, though the cluster no longer has it.
@@ -746,11 +747,11 @@ func (p *Plane) Leftovers(plan director.Plan) error {
 		if err != nil {
 			continue
 		}
-		e, ok, err := netlink.Neighbour(ifc.Index, x.Addr)
-		if err != nil || !ok || e.State&netlink.NUDPermanent == 0 || e.MAC.String() != x.MAC {
+		e, ok, err := neigh.Lookup(ifc.Index, x.Addr)
+		if err != nil || !ok || e.State&neigh.Permanent == 0 || e.MAC.String() != x.MAC {
 			continue
 		}
-		if err := netlink.UnpinNeighbour(ifc.Index, x.Addr); err != nil {
+		if err := neigh.UnpinAsRoot(ifc.Index, x.Addr); err != nil {
 			errs = append(errs, err)
 			continue
 		}

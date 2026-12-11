@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/dmartsapp/thelb/internal/ipvs"
+	"github.com/dmartsapp/go-net/ipvs"
 	"github.com/dmartsapp/thelb/internal/nft"
 )
 
@@ -28,7 +28,7 @@ func Director(vip netip.Addr) (Result, error) {
 	var miss Error
 	miss = append(miss, common(vip)...)
 	r := Result{Lacks: map[string]string{}}
-	if _, err := ipvs.Open(); err != nil {
+	if _, err := ipvs.OpenAsRoot(); err != nil {
 		miss = append(miss, Missing{"IPVS", "the kernel has no IPVS: load it (sudo modprobe ip_vs), or install the kernel's extra modules (linux-modules-extra, kernel-modules-extra), then start theLB again"})
 	} else if err := writable("/proc/sys/net/ipv4/vs/sloppy_tcp"); err != nil {
 		miss = append(miss, Missing{"IPVS's kernel parameters", err.Error()})

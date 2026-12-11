@@ -6,10 +6,10 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/dmartsapp/go-net/ipvs"
 	"github.com/dmartsapp/thelb/internal/api"
 	"github.com/dmartsapp/thelb/internal/check"
 	"github.com/dmartsapp/thelb/internal/cluster"
-	"github.com/dmartsapp/thelb/internal/ipvs"
 )
 
 // offerCheckTimeout is how long the leader's check of an application offered

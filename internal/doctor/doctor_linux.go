@@ -18,11 +18,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dmartsapp/go-net/ipvs"
+	"github.com/dmartsapp/go-net/neigh"
 	"github.com/dmartsapp/thelb/internal/announce"
 	"github.com/dmartsapp/thelb/internal/ctlnet"
 	"github.com/dmartsapp/thelb/internal/hostnet"
-	"github.com/dmartsapp/thelb/internal/ipvs"
-	"github.com/dmartsapp/thelb/internal/netlink"
 )
 
 // Check checks the node for the roles in f, and the theLB running on it.
@@ -430,7 +430,7 @@ func inTheWay(f Facts) []Finding {
 				ours[s.VIP] = true
 			}
 		}
-		if c, err := ipvs.Open(); err == nil {
+		if c, err := ipvs.OpenAsRoot(); err == nil {
 			if svcs, err := c.Services(); err == nil {
 				var others []string
 				for _, s := range svcs {
@@ -657,7 +657,7 @@ func link(f Facts) []Finding {
 	}
 	if module("ip_vs") == "loaded" {
 		var ds []ipvs.Daemon
-		if c, err := ipvs.Open(); err == nil {
+		if c, err := ipvs.OpenAsRoot(); err == nil {
 			ds, _ = c.Daemons()
 		}
 		switch {
@@ -681,7 +681,7 @@ func link(f Facts) []Finding {
 	}
 	if f.VIP != "" && leaderMAC != "" && me != "" && f.Status.Cluster.Leader != me {
 		if vip, err := netip.ParseAddr(f.VIP); err == nil {
-			e, ok, err := netlink.Neighbour(ifc.Index, vip)
+			e, ok, err := neigh.Lookup(ifc.Index, vip)
 			fd := Finding{Area: "link", Check: "gratuitous ARP", State: Info, Detail: "this node has no entry for the control VIP yet: nothing here has asked for it"}
 			switch {
 			case err != nil || !ok || len(e.MAC) == 0:

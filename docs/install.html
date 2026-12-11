@@ -59,7 +59,7 @@ thelb 0.1.0 (commit 7034d7d, go1.27.4 linux/amd64)</code></pre></details></figur
 <span class="tok-cmd">gh</span> attestation verify thelb-0.1.0-beta.1-linux-amd64 <span class="tok-flag">--repo</span> dmartsapp/thelb <span class="tok-flag">--predicate-type</span> https://cyclonedx.org/bom</code></pre></div>
 <p>The first checks the build itself; the second checks that the CycloneDX SBOM describes this exact file. See <a href="security.html">Security</a> for more.</p>
 <h2 id="build-it-yourself">Build it yourself<a class="anchor" href="#build-it-yourself" aria-label="Link to this section">#</a></h2>
-<p>You need Go 1.27.4 or later, and <code>make</code>:</p>
+<p>You need Go 1.27.5 or later, and <code>make</code>:</p>
 <div class="codeblock lang-bash"><div class="codebar"><span class="codelabel">Shell</span></div><pre><code><span class="tok-cmd">git</span> clone https://github.com/dmartsapp/thelb.git
 <span class="tok-cmd">cd</span> thelb
 <span class="tok-cmd">make</span> build</code></pre></div>

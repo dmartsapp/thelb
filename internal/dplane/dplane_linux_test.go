@@ -10,11 +10,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dmartsapp/go-net/addr"
+	"github.com/dmartsapp/go-net/iface"
+	"github.com/dmartsapp/go-net/ipvs"
+	"github.com/dmartsapp/go-net/neigh"
 	"github.com/dmartsapp/thelb/internal/cluster"
 	"github.com/dmartsapp/thelb/internal/director"
-	"github.com/dmartsapp/thelb/internal/ipvs"
 	"github.com/dmartsapp/thelb/internal/logx"
-	"github.com/dmartsapp/thelb/internal/netlink"
 	"github.com/dmartsapp/thelb/internal/rootns"
 	"github.com/dmartsapp/thelb/internal/sysctl"
 )
@@ -46,11 +48,11 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 	saved := fullEvery
 	fullEvery = time.Hour // whole comparisons only when the test asks
 	t.Cleanup(func() { fullEvery = saved })
-	if err := netlink.AddDummy("lab0"); err != nil {
+	if err := iface.AddDummyAsRoot("lab0", iface.NoARP); err != nil {
 		t.Fatal(err)
 	}
 	ifc, _ := net.InterfaceByName("lab0")
-	if err := netlink.AddAddr(ifc.Index, netip.MustParsePrefix("198.18.0.1/24"), "", 0, 0); err != nil {
+	if err := addr.AddAsRoot(ifc.Index, netip.MustParsePrefix("198.18.0.1/24"), addr.Options{Label: "", Proto: 0, Flags: 0}); err != nil {
 		t.Fatal(err)
 	}
 	var out syncLog
@@ -82,7 +84,7 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	c, err := ipvs.Open()
+	c, err := ipvs.OpenAsRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +101,7 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 		return m
 	}
 	vipOn := func() bool {
-		addrs, _ := netlink.Addrs()
+		addrs, _ := addr.List()
 		for _, a := range addrs {
 			if a.Index == ifc.Index && a.Prefix.Addr() == vip {
 				return true
@@ -108,8 +110,8 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 		return false
 	}
 	pinned := func() bool {
-		e, ok, err := netlink.Neighbour(ifc.Index, b1)
-		return err == nil && ok && e.State&netlink.NUDPermanent != 0 && e.MAC.String() == "52:54:00:00:00:21"
+		e, ok, err := neigh.Lookup(ifc.Index, b1)
+		return err == nil && ok && e.State&neigh.Permanent != 0 && e.MAC.String() == "52:54:00:00:00:21"
 	}
 
 	apply(plan(2, false), false)
@@ -132,10 +134,10 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 	if err := c.DelService(svc); err != nil {
 		t.Fatal(err)
 	}
-	if err := netlink.DelAddr(ifc.Index, netip.PrefixFrom(vip, 32)); err != nil {
+	if err := addr.DeleteAsRoot(ifc.Index, netip.PrefixFrom(vip, 32)); err != nil {
 		t.Fatal(err)
 	}
-	if err := netlink.UnpinNeighbour(ifc.Index, b1); err != nil {
+	if err := neigh.UnpinAsRoot(ifc.Index, b1); err != nil {
 		t.Fatal(err)
 	}
 	apply(plan(3, false), false)
@@ -192,14 +194,14 @@ func TestRootApplyChangesOnlyWhatChangedAndRepairsDrift(t *testing.T) {
 // SyncState{} stops both.
 func TestRootSyncStartsAdoptsRepairsAndStops(t *testing.T) {
 	rootns.Enter(t)
-	if err := netlink.AddDummy("sync1"); err != nil {
+	if err := iface.AddDummyAsRoot("sync1", iface.NoARP); err != nil {
 		t.Fatal(err)
 	}
 	ifc, _ := net.InterfaceByName("sync1")
-	if err := netlink.AddAddr(ifc.Index, netip.MustParsePrefix("198.18.0.1/24"), "", 0, 0); err != nil {
+	if err := addr.AddAsRoot(ifc.Index, netip.MustParsePrefix("198.18.0.1/24"), addr.Options{Label: "", Proto: 0, Flags: 0}); err != nil {
 		t.Fatal(err)
 	}
-	someone, err := ipvs.Open() // another program, or a person with ipvsadm
+	someone, err := ipvs.OpenAsRoot() // another program, or a person with ipvsadm
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +301,7 @@ func TestRootSyncStartsAdoptsRepairsAndStops(t *testing.T) {
 // director was down - and leaves another program's alone.
 func TestRootLeftoversRemovesTheClustersServicesAndAnyOnAPoolsAddress(t *testing.T) {
 	rootns.Enter(t)
-	c, err := ipvs.Open()
+	c, err := ipvs.OpenAsRoot()
 	if err != nil {
 		t.Fatal(err)
 	}

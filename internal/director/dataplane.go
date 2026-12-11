@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dmartsapp/go-net/ipvs"
 	"github.com/dmartsapp/thelb/internal/api"
 	"github.com/dmartsapp/thelb/internal/check"
 	"github.com/dmartsapp/thelb/internal/cluster"
-	"github.com/dmartsapp/thelb/internal/ipvs"
 	"github.com/dmartsapp/thelb/internal/wire"
 )
 
@@ -452,7 +452,7 @@ func (p *plane) step(ctx context.Context) error {
 		}
 		// Direct routing never changes the port: the destination is the backend
 		// at the service's port, which the backend maps to its application's.
-		ps.Dests = append(ps.Dests, ipvs.Dest{Addr: addr, Port: ps.Port, Weight: uint32(w), Tunnel: tunnel[a.Service]})
+		ps.Dests = append(ps.Dests, ipvs.Dest{Addr: addr, Port: ps.Port, Weight: uint32(w), Forward: forward(tunnel[a.Service])})
 		p.mu.Lock()
 		p.weights[key] = w
 		p.mu.Unlock()
@@ -954,4 +954,13 @@ func (s *session) known() Plan {
 		}
 	})
 	return plan
+}
+
+// forward is how IPVS reaches a service's backends: IP-in-IP for a tunnelled
+// service, direct routing otherwise.
+func forward(tunnel bool) ipvs.Method {
+	if tunnel {
+		return ipvs.Tunnel
+	}
+	return ipvs.DirectRoute
 }

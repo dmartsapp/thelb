@@ -2,6 +2,13 @@
 
 Notable changes to theLB, newest first. Versions follow [semantic versioning](https://semver.org); a change that scripts could notice is called out in bold.
 
+## Unreleased
+
+- **The kernel code moved to go-net**: theLB's netlink, address, interface, neighbour, ARP / neighbour discovery and IPVS code is now [go-net](https://github.com/dmartsapp/go-net) v0.3.0's `netlink`, `addr`, `iface`, `neigh`, `route` and `ipvs` modules, which shint shares. theLB behaves as before, with two fixes from the move:
+  - a probe for VIPs of both families asks IPv4 and IPv6 at once: before, IPv4 VIPs that no one held used up the whole wait, and IPv6 VIPs were never asked;
+  - a director reads the gateway from the routing table of the network namespace it runs in.
+- Go 1.27.5.
+
 ## v0.1.0-beta.1 - 2026-11-27
 
 **A beta**: what v0.1.0 will be, tested under attack - to run where an outage can be borne, not yet for production. Commands, flags, and what theLB writes change before v0.1.0 only to fix what the beta finds.

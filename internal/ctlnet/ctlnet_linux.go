@@ -18,10 +18,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/dmartsapp/go-net/addr"
+	"github.com/dmartsapp/go-net/neigh"
+	"github.com/dmartsapp/go-net/route"
 	"github.com/dmartsapp/thelb/internal/announce"
 	"github.com/dmartsapp/thelb/internal/hostnet"
 	"github.com/dmartsapp/thelb/internal/logx"
-	"github.com/dmartsapp/thelb/internal/netlink"
 )
 
 // Proto is theLB's address protocol (IFA_PROTO): how theLB recognises the
@@ -78,9 +80,9 @@ func (n *Net) leaseLocked() time.Duration {
 func (n *Net) put() error {
 	var flags uint32
 	if n.vip.Is6() {
-		flags = netlink.IFANoDAD // the cluster, not DAD, keeps the VIP unique
+		flags = addr.NoDAD // the cluster, not DAD, keeps the VIP unique
 	}
-	if err := netlink.PutAddr(n.ifc.Index, n.prefix(), n.label(), Proto, flags, n.leaseLocked()); err != nil {
+	if err := addr.PutAsRoot(n.ifc.Index, n.prefix(), addr.Options{Label: n.label(), Proto: Proto, Flags: flags}, n.leaseLocked()); err != nil {
 		return fmt.Errorf("adding the control VIP to %s: %w", n.ifc.Name, err)
 	}
 	return nil
@@ -88,7 +90,7 @@ func (n *Net) put() error {
 
 // present is whether the control VIP is on its interface. n.mu is held.
 func (n *Net) present() (bool, error) {
-	addrs, err := netlink.Addrs()
+	addrs, err := addr.List()
 	if err != nil {
 		return false, err
 	}
@@ -234,73 +236,13 @@ func (n *Net) Uplink(ctx context.Context) (bool, string) {
 func Gateway(ifname string, v4 bool) (netip.Addr, bool) { return gateway(ifname, v4) }
 
 // gateway is a gateway on the interface, from the kernel's routes: the default
-// route's if it has one there, or another route's.
+// route's if it has one there, or another route's (go-net/route).
 func gateway(ifname string, v4 bool) (netip.Addr, bool) {
-	if v4 {
-		b, err := os.ReadFile("/proc/net/route")
-		if err != nil {
-			return netip.Addr{}, false
-		}
-		return gateway4(string(b), ifname)
-	}
-	b, err := os.ReadFile("/proc/net/ipv6_route")
+	table, err := route.Table()
 	if err != nil {
 		return netip.Addr{}, false
 	}
-	return gateway6(string(b), ifname)
-}
-
-// gateway4 reads /proc/net/route: Iface Destination Gateway Flags ... Mask ...,
-// addresses in hexadecimal, in the host's byte order (little-endian here).
-func gateway4(table, ifname string) (netip.Addr, bool) {
-	var other netip.Addr
-	for _, line := range strings.Split(table, "\n")[1:] {
-		f := strings.Fields(line)
-		if len(f) < 8 || f[0] != ifname || f[2] == "00000000" {
-			continue
-		}
-		var gw [4]byte
-		if _, err := fmt.Sscanf(f[2], "%02x%02x%02x%02x", &gw[3], &gw[2], &gw[1], &gw[0]); err != nil {
-			continue
-		}
-		a := netip.AddrFrom4(gw)
-		if f[1] == "00000000" && f[7] == "00000000" {
-			return a, true
-		}
-		if !other.IsValid() {
-			other = a
-		}
-	}
-	return other, other.IsValid()
-}
-
-// gateway6 reads /proc/net/ipv6_route: destination, its length, source, its
-// length, next hop, metric, references, use, flags, interface.
-func gateway6(table, ifname string) (netip.Addr, bool) {
-	var other netip.Addr
-	for _, line := range strings.Split(table, "\n") {
-		f := strings.Fields(line)
-		if len(f) < 10 || f[9] != ifname || f[4] == strings.Repeat("0", 32) {
-			continue
-		}
-		var hop [16]byte
-		ok := len(f[4]) == 32
-		for i := 0; ok && i < 16; i++ {
-			_, err := fmt.Sscanf(f[4][2*i:2*i+2], "%02x", &hop[i])
-			ok = err == nil
-		}
-		if !ok {
-			continue
-		}
-		a := netip.AddrFrom16(hop)
-		if f[0] == strings.Repeat("0", 32) && f[1] == "00" {
-			return a, true
-		}
-		if !other.IsValid() {
-			other = a
-		}
-	}
-	return other, other.IsValid()
+	return route.Gateway(table, ifname, !v4)
 }
 
 // Take listens on the control VIP, adds it to the interface, and announces it.
@@ -403,7 +345,7 @@ func (n *Net) Release() {
 	}
 	n.cancel()
 	n.renew()
-	if err := netlink.DelAddr(n.ifc.Index, n.prefix()); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) && !errors.Is(err, syscall.ENOENT) {
+	if err := addr.DeleteAsRoot(n.ifc.Index, n.prefix()); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) && !errors.Is(err, syscall.ENOENT) {
 		n.log.Error("removing the control VIP failed", "vip", n.vip, "interface", n.ifc.Name, "error", err)
 	}
 	_ = n.ln.Close()
@@ -415,7 +357,7 @@ func (n *Net) Release() {
 // theLB's address protocol or label - and refuses if the control VIP is here
 // and theLB did not add it.
 func (n *Net) Cleanup() error {
-	addrs, err := netlink.Addrs()
+	addrs, err := addr.List()
 	if err != nil {
 		return err
 	}
@@ -440,7 +382,7 @@ func (n *Net) Cleanup() error {
 		if !marked && !control {
 			continue
 		}
-		if err := netlink.DelAddr(a.Index, a.Prefix); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
+		if err := addr.DeleteAsRoot(a.Index, a.Prefix); err != nil && !errors.Is(err, syscall.EADDRNOTAVAIL) {
 			return fmt.Errorf("removing %s, which an earlier run left on %s: %w", a.Prefix.Addr(), name, err)
 		}
 		if control {
@@ -454,8 +396,8 @@ func (n *Net) Cleanup() error {
 
 // MACOf is the neighbour table's MAC address for ip, on the interface.
 func (n *Net) MACOf(ip netip.Addr) string {
-	e, ok, err := netlink.Neighbour(n.ifc.Index, ip)
-	if err != nil || !ok || e.State&(netlink.NUDFailed|netlink.NUDIncomplete) != 0 || len(e.MAC) == 0 {
+	e, ok, err := neigh.Lookup(n.ifc.Index, ip)
+	if err != nil || !ok || e.State&(neigh.Failed|neigh.Incomplete) != 0 || len(e.MAC) == 0 {
 		return ""
 	}
 	return e.MAC.String()

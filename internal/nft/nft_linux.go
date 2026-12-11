@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/dmartsapp/thelb/internal/netlink"
+	"github.com/dmartsapp/go-net/netlink"
 )
 
 // nf_tables over netlink (include/uapi/linux/netfilter/nf_tables.h). Every

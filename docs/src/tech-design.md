@@ -92,7 +92,7 @@ While it leads, the leader watches the control VIP every 5 seconds. If another m
 
 ## The source
 
-theLB is written in Go. Its only direct dependencies are HashiCorp's Raft and its logger. It talks to the kernel itself, over netlink - no `ip`, `ipvsadm` or `nft` commands.
+theLB is written in Go. Its direct dependencies are HashiCorp's Raft and its logger, cobra for the command line, and [go-net](https://github.com/dmartsapp/go-net) - our own modules, shared with [shint](https://github.com/dmartsapp/shint) - for the kernel: `netlink`, `addr` (addresses and their leases), `iface` (interfaces and IP-in-IP tunnels), `route`, `neigh` (neighbour entries, ARP and neighbour discovery) and `ipvs`. It talks to the kernel itself, over netlink - no `ip`, `ipvsadm` or `nft` commands.
 
 | Package | What it does |
 |---|---|
@@ -102,7 +102,7 @@ theLB is written in Go. Its only direct dependencies are HashiCorp's Raft and it
 | `internal/cluster`, `internal/raftlog` | what Raft carries, and Raft's log lines |
 | `internal/dplane`, `internal/ctlnet` | the leader's data plane, and a director's network (the control VIP, its lease) |
 | `internal/backnet`, `internal/nft` | a backend's kernel state, and its nftables table |
-| `internal/ipvs`, `internal/netlink`, `internal/announce` | IPVS, rtnetlink and ARP / neighbour discovery, by hand |
+| `internal/announce` | asking the link who holds a VIP, and telling it, through go-net's `neigh` |
 | `internal/wire`, `internal/join`, `internal/api`, `internal/ca` | the protocol between nodes, joining, the messages, and the certificate authority |
 | `internal/check`, `internal/preflight`, `internal/doctor` | health checks, preflight, and `doctor` |
 | `internal/status`, `internal/table`, `internal/localsock` | `thelb status`, its tables, and the local socket |

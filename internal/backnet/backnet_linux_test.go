@@ -9,8 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/dmartsapp/go-net/addr"
+	"github.com/dmartsapp/go-net/iface"
 	"github.com/dmartsapp/thelb/internal/logx"
-	"github.com/dmartsapp/thelb/internal/netlink"
 	"github.com/dmartsapp/thelb/internal/nft"
 	"github.com/dmartsapp/thelb/internal/rootns"
 	"github.com/dmartsapp/thelb/internal/sysctl"
@@ -46,7 +47,7 @@ func TestRootRepairPutsBackWhatWasRemoved(t *testing.T) {
 		if err != nil {
 			return false
 		}
-		addrs, _ := netlink.Addrs()
+		addrs, _ := addr.List()
 		for _, a := range addrs {
 			if a.Index == ifc.Index && a.Prefix.Addr() == vip {
 				return true
@@ -57,14 +58,14 @@ func TestRootRepairPutsBackWhatWasRemoved(t *testing.T) {
 
 	// Someone removes the VIP, the table and thelbt0, and changes arp_ignore.
 	ifc, _ := net.InterfaceByName(Interface)
-	if err := netlink.DelAddr(ifc.Index, netip.PrefixFrom(vip, 32)); err != nil {
+	if err := addr.DeleteAsRoot(ifc.Index, netip.PrefixFrom(vip, 32)); err != nil {
 		t.Fatal(err)
 	}
 	if err := nft.Remove(); err != nil {
 		t.Fatal(err)
 	}
 	tun, _ := net.InterfaceByName(TunnelInterface)
-	if err := netlink.DelLink(tun.Index); err != nil {
+	if err := iface.DeleteAsRoot(tun.Index); err != nil {
 		t.Fatal(err)
 	}
 	if err := sysctl.Write("net/ipv4/conf/all/arp_ignore", "0"); err != nil {
@@ -86,7 +87,7 @@ func TestRootRepairPutsBackWhatWasRemoved(t *testing.T) {
 
 	// thelb0 itself: created again, with its VIP.
 	ifc, _ = net.InterfaceByName(Interface)
-	if err := netlink.DelLink(ifc.Index); err != nil {
+	if err := iface.DeleteAsRoot(ifc.Index); err != nil {
 		t.Fatal(err)
 	}
 	fixed, err = h.Repair()
