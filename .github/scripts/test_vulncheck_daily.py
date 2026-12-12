@@ -69,7 +69,7 @@ elif args[:2] == ["api", "graphql"]:
             "discussionCategories": {"nodes": [{"id": "C1", "slug": "general"}, {"id": "C2", "slug": "announcements"}]},
             "discussions": {"nodes": st.get("discussions", [])}}}}))
     elif "createDiscussion" in q:
-        print(json.dumps({"data": {"createDiscussion": {"discussion": {"url": "https://github.com/dmartsapp/thelb/discussions/1"}}}}))
+        print(json.dumps({"data": {"createDiscussion": {"discussion": {"id": "DNEW", "url": "https://github.com/dmartsapp/thelb/discussions/1"}}}}))
     else:
         print(json.dumps({"data": {}}))
 '''
@@ -161,10 +161,14 @@ class VulncheckDaily(unittest.TestCase):
         self.assertEqual(dl[dl.index("--pattern") + 1], "thelb-0.1.0-beta.1-linux-amd64")
         create = [c for c in calls if c[:2] == ["api", "graphql"] and "createDiscussion" in c[3]]
         self.assertEqual(len(create), 1)
-        body = [a for a in create[0] if a.startswith("body=")][0]
+        self.assertIn("cat=C2", create[0])                                    # Announcements
+        self.assertIn("posts its report", " ".join(create[0]))
+        comment = [c for c in calls if c[:2] == ["api", "graphql"] and "addDiscussionComment" in c[3]]
+        self.assertEqual(len(comment), 1)
+        body = [a for a in comment[0] if a.startswith("body=")][0]
         self.assertIn("<!-- security-status: clean -->", body)
         self.assertIn("### go-net", body)
-        self.assertIn("cat=C2", create[0])                                    # Announcements
+        self.assertNotIn("Status changed", body)                              # nothing to compare on the first run
 
     def test_findings_open_issues_fail_and_still_include_gonet(self):
         p, calls, summary = self.go({"source": [OSV, CALLED, STDLIB, STDLIB_CALLED], "binary": [STDLIB, STDLIB_CALLED]}, self.state())
@@ -213,24 +217,31 @@ class VulncheckDaily(unittest.TestCase):
         text, _ = self.slack_text()
         self.assertIn("go-net: no report - it has not run yet", text)
 
-    def test_discussion_rewritten_and_commented_on_change(self):
-        d = [{"id": "D1", "title": "Security status", "body": "<!-- security-status: findings -->\nold", "url": "u",
-              "category": {"slug": "announcements"}}]
+    def test_report_is_a_comment_marked_when_the_status_changed(self):
+        d = [{"id": "D1", "title": "Security status", "body": "intro", "url": "u", "category": {"slug": "announcements"},
+              "comments": {"nodes": [{"body": "<!-- security-status: clean -->\nold"}, {"body": "<!-- security-status: findings -->\nnewer"}]}}]
         p, calls, _ = self.go({}, self.state(discussions=d))
         muts = [c for c in calls if c[:2] == ["api", "graphql"] and not c[3].startswith("query=query")]
-        self.assertEqual(len(muts), 2)
-        self.assertIn("updateDiscussion", muts[0][3])
-        self.assertIn("addDiscussionComment", muts[1][3])
-        self.assertIn("body=**Status changed: findings -> clean.**", " ".join(muts[1]))
+        self.assertEqual(len(muts), 1)
+        self.assertIn("addDiscussionComment", muts[0][3])
+        body = [a for a in muts[0] if a.startswith("body=")][0]
+        self.assertTrue(body.startswith("body=<!-- security-status: clean -->\n**Status changed: findings -> clean.**"), body[:120])
         self.assertIn("status changed", p.stdout)
 
-    def test_discussion_unchanged_status_gets_no_comment(self):
-        d = [{"id": "D1", "title": "Security status", "body": "<!-- security-status: clean -->\nold", "url": "u",
-              "category": {"slug": "announcements"}}]
+    def test_unchanged_status_comment_has_no_lead(self):
+        d = [{"id": "D1", "title": "Security status", "body": "intro", "url": "u", "category": {"slug": "announcements"},
+              "comments": {"nodes": [{"body": "<!-- security-status: clean -->\nold"}]}}]
         _, calls, _ = self.go({}, self.state(discussions=d))
         muts = [c for c in calls if c[:2] == ["api", "graphql"] and not c[3].startswith("query=query")]
         self.assertEqual(len(muts), 1)
-        self.assertIn("updateDiscussion", muts[0][3])
+        self.assertNotIn("Status changed", " ".join(muts[0]))
+        self.assertFalse([c for c in calls if "updateDiscussion" in " ".join(c)])   # never edits the post
+
+    def test_old_post_with_the_report_in_its_body_still_gives_the_status(self):
+        d = [{"id": "D1", "title": "Security status", "body": "<!-- security-status: findings -->\nold", "url": "u",
+              "category": {"slug": "announcements"}, "comments": {"nodes": []}}]
+        _, calls, _ = self.go({}, self.state(discussions=d))
+        self.assertIn("Status changed: findings -> clean", " ".join(calls[-1] if calls else []) + " ".join(" ".join(c) for c in calls))
 
     def test_discussions_off_is_a_problem_not_a_crash(self):
         p, _, summary = self.go({}, self.state(discussions_on=False))

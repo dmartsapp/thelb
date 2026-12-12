@@ -14,7 +14,7 @@ nav: Releasing
 | A push to `main` or any branch | **nothing** - documentation and code go to `main` as they are written |
 | A pull request | nothing |
 | A tag `vX.Y.Z`, or a pre-release `vX.Y.Z-alpha.N`, `-beta.N`, `-rc.N` | the **Release** workflow, and **Notify Slack** |
-| Every day at 06:47 UTC, or started by hand (`gh workflow run vulncheck-daily.yaml`) | the **Daily vulnerability check**: govulncheck over `main` and the newest release's binary, with go-net's own daily check in the same report. A vulnerability thelb calls opens an issue; the report rewrites the Discussion *Security status* and goes to Slack, passed or failed. It builds and publishes nothing. `make vulncheck-daily` runs it here. |
+| Every day at 06:47 UTC, or started by hand (`gh workflow run vulncheck-daily.yaml`) | the **Daily vulnerability check**: govulncheck over `main` and the newest release's binary, with go-net's own daily check in the same report. A vulnerability thelb calls opens an issue; the report is added to the Discussion *Security status* and goes to Slack, passed or failed. It builds and publishes nothing. `make vulncheck-daily` runs it here. |
 
 So a documentation change is just a commit to `main`: the site updates within a minute or two, and no workflow runs - see [This documentation](tech-docs.md).
 

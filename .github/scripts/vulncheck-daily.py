@@ -14,9 +14,10 @@ Run by .github/workflows/vulncheck-daily.yaml once a day and whenever started by
     whatever thelb's own result is - with a warning when it is missing or old.
   * Each vulnerability thelb calls gets an issue assigned to the owner, unless an
     open issue already names it.
-  * The Discussion "Security status" (category Announcements) is rewritten with
-    the report; when the status changes, a comment says so, which notifies anyone
-    watching. It is created on the first run.
+  * The report is added as a comment to the Discussion "Security status"
+    (category Announcements; created on the first run), opening with "Status
+    changed" when it has. A comment, not an edit of the post: the workflow's token
+    may comment but not edit.
   * The report goes to Slack, passed or failed, and to the run's summary page.
   * The run fails when thelb calls a vulnerability or a scan could not run.
 
@@ -343,37 +344,47 @@ def gql(query, **variables):
     return json.loads(run(cmd).stdout)["data"]
 
 
+def intro(repo):
+    return ("The daily [vulnerability check](https://github.com/%s/actions/workflows/vulncheck-daily.yaml) posts its report "
+            "below after every run: govulncheck over thelb's `main` and its newest release binary, and go-net's own daily check. "
+            "A comment that opens with **Status changed** marks a change. Watch this discussion to be told of each report; "
+            "a vulnerability thelb calls also opens an issue.\n" % repo)
+
+
 def update_discussion(repo, status, markdown):
-    """Rewrite the Security status Discussion; comment when the status changed. Returns (url, changed)."""
+    """Add this run's report to the Security status Discussion (created on the first run). Returns (url, changed).
+
+    The report goes in a comment, not into the post: the workflow's token may create a discussion and
+    comment on it, but GitHub refuses it editing one ("Resource not accessible by integration")."""
     owner, name = repo.split("/", 1)
     data = gql("""query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
         id hasDiscussionsEnabled
         discussionCategories(first: 25) { nodes { id slug } }
-        discussions(first: 50, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { id title body url category { slug } } } } }""",
-               owner=owner, name=name)["repository"]
+        discussions(first: 50, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { id title body url category { slug }
+            comments(last: 5) { nodes { body } } } } } }""", owner=owner, name=name)["repository"]
     if not data["hasDiscussionsEnabled"]:
         raise RuntimeError("Discussions are not enabled on %s" % repo)
-    cat = next((c["id"] for c in data["discussionCategories"]["nodes"] if c["slug"] == DISCUSSION_CATEGORY), None)
-    if not cat:
-        raise RuntimeError("no %s category" % DISCUSSION_CATEGORY)
-    body = ("<!-- security-status: %s -->\n" % status) + markdown + (
-        "\n---\nThis post is rewritten by the [daily vulnerability check](https://github.com/%s/actions/workflows/vulncheck-daily.yaml) "
-        "after every run. When the status changes, a comment below says so: watch this discussion to be told.\n" % repo)
     found = next((d for d in data["discussions"]["nodes"]
                   if d["title"] == DISCUSSION_TITLE and d["category"]["slug"] == DISCUSSION_CATEGORY), None)
     if not found:
+        cat = next((c["id"] for c in data["discussionCategories"]["nodes"] if c["slug"] == DISCUSSION_CATEGORY), None)
+        if not cat:
+            raise RuntimeError("no %s category" % DISCUSSION_CATEGORY)
         made = gql("""mutation($repo: ID!, $cat: ID!, $title: String!, $body: String!) {
-            createDiscussion(input: {repositoryId: $repo, categoryId: $cat, title: $title, body: $body}) { discussion { url } } }""",
-                   repo=data["id"], cat=cat, title=DISCUSSION_TITLE, body=body)
-        return made["createDiscussion"]["discussion"]["url"], False
-    m = STATUS_RE.search(found["body"] or "")
-    before = m.group(1) if m else None
-    gql("""mutation($id: ID!, $body: String!) { updateDiscussion(input: {discussionId: $id, body: $body}) { discussion { id } } }""",
-        id=found["id"], body=body)
+            createDiscussion(input: {repositoryId: $repo, categoryId: $cat, title: $title, body: $body}) { discussion { id url } } }""",
+                   repo=data["id"], cat=cat, title=DISCUSSION_TITLE, body=intro(repo))["createDiscussion"]["discussion"]
+        found, before = made, None
+    else:
+        before = None
+        for text in [c["body"] for c in reversed(found["comments"]["nodes"])] + [found.get("body") or ""]:
+            m = STATUS_RE.search(text or "")
+            if m:
+                before = m.group(1)
+                break
     changed = before is not None and before != status
-    if changed:
-        gql("""mutation($id: ID!, $body: String!) { addDiscussionComment(input: {discussionId: $id, body: $body}) { comment { id } } }""",
-            id=found["id"], body="**Status changed: %s -> %s.**\n\n%s" % (before, status, markdown))
+    lead = ("**Status changed: %s -> %s.**\n\n" % (before, status)) if changed else ""
+    gql("""mutation($id: ID!, $body: String!) { addDiscussionComment(input: {discussionId: $id, body: $body}) { comment { id } } }""",
+        id=found["id"], body="<!-- security-status: %s -->\n%s%s" % (status, lead, markdown))
     return found["url"], changed
 
 
@@ -405,7 +416,7 @@ def main():
     if not dry:
         try:
             url, changed = update_discussion(repo, status_of(vulns, errors), markdown)
-            print("Discussion updated: %s%s" % (url, " (status changed: comment added)" if changed else ""))
+            print("Report added to the discussion: %s%s" % (url, " (status changed)" if changed else ""))
         except (RuntimeError, KeyError, TypeError, ValueError) as e:
             why = str(e)[-300:].replace("\n", " ")
             problems.append("the Security status discussion was not updated: %s" % why)

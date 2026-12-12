@@ -3,9 +3,9 @@ name: Daily vulnerability check
 # govulncheck over main's code and the newest release's binary, once a day and
 # whenever it's started by hand, with go-net's own daily check (half an hour
 # earlier) in the same report. Each vulnerability thelb calls gets an issue
-# assigned to the owner (one per vulnerability, not one a day); the Discussion
-# "Security status" is rewritten with the report, with a comment when the status
-# changes; and the report goes to Slack, passed or failed (secret
+# assigned to the owner (one per vulnerability, not one a day); the report is
+# added to the Discussion "Security status" as a comment (marked when the status
+# changed); and it goes to Slack, passed or failed (secret
 # SLACK_WEBHOOK_URL). The run fails when thelb calls a vulnerability. Nothing is
 # built or published. The work is in .github/scripts/vulncheck-daily.py.
 #
@@ -17,7 +17,7 @@ on:
     - cron: '47 6 * * *'   # 06:47 UTC: half an hour after go-net's (06:17), so its report is fresh
   workflow_dispatch:
 
-# Read the code and releases, open issues, write the Discussion; nothing else.
+# Read the code and releases, open issues, comment on the Discussion; nothing else.
 permissions:
   contents: read
   issues: write
@@ -50,7 +50,7 @@ jobs:
 
       # Everything reaches the script through env, never interpolated into the
       # shell: the webhook is a credential.
-      - name: Check, open issues, update the Discussion, report
+      - name: Check, open issues, report to the Discussion and Slack
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
