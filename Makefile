@@ -25,7 +25,7 @@ REMOTE     ?=
 REMOTE_DIR ?= thelb
 REMOTE_ENV  = export PATH=$$HOME/.local/go/bin:$$HOME/go/bin:$$PATH;
 
-.PHONY: build dist dist-one notes check tools fmt-check vet test lint vuln fuzz e2e e2e-k8s e2e-security scale lab lab-down screens remote-sync remote-check remote-e2e remote-e2e-k8s remote-e2e-security remote-fuzz remote-scale remote-screens clean
+.PHONY: build dist dist-one notes check tools fmt-check vet test lint vuln vulncheck-daily test-scripts fuzz e2e e2e-k8s e2e-security scale lab lab-down screens remote-sync remote-check remote-e2e remote-e2e-k8s remote-e2e-security remote-fuzz remote-scale remote-screens clean
 
 build:
 	@for arch in amd64 arm arm64; do \
@@ -55,7 +55,7 @@ dist-one:
 notes:
 	@awk -v v="## v$(VERSION) " 'index($$0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md
 
-check: tools fmt-check vet test lint vuln
+check: tools fmt-check vet test lint vuln test-scripts
 
 # Fail early, with the install command, rather than half-way through.
 tools:
@@ -83,6 +83,17 @@ lint:
 vuln:
 	@echo "==> govulncheck"
 	@$(GOVULNCHECK) ./...
+
+# The daily vulnerability check's own run (.github/workflows/vulncheck-daily.yaml): main,
+# the newest release's binary and go-net's latest report, printed here - no issues, no
+# Discussion, no Slack.
+vulncheck-daily:
+	@DRY_RUN=1 SLACK_WEBHOOK_URL= python3 -B .github/scripts/vulncheck-daily.py
+
+# The tests of the workflows' scripts.
+test-scripts:
+	@echo "==> workflow script tests"
+	@for t in .github/scripts/test_*.py; do python3 -B $$t || exit 1; done
 
 # fuzz: every fuzz test - the parsers of what theLB takes from outside - each
 # for FUZZTIME. make test runs their seeds; this searches for more. A failing

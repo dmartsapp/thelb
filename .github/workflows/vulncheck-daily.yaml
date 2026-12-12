@@ -1,0 +1,59 @@
+name: Daily vulnerability check
+
+# govulncheck over main's code and the newest release's binary, once a day and
+# whenever it's started by hand, with go-net's own daily check (half an hour
+# earlier) in the same report. Each vulnerability thelb calls gets an issue
+# assigned to the owner (one per vulnerability, not one a day); the Discussion
+# "Security status" is rewritten with the report, with a comment when the status
+# changes; and the report goes to Slack, passed or failed (secret
+# SLACK_WEBHOOK_URL). The run fails when thelb calls a vulnerability. Nothing is
+# built or published. The work is in .github/scripts/vulncheck-daily.py.
+#
+# The one workflow not started by a version tag (docs/src/tech-release.md).
+# Run it by hand from the Actions tab (Run workflow), or:
+#   gh workflow run vulncheck-daily.yaml -R dmartsapp/thelb
+on:
+  schedule:
+    - cron: '47 6 * * *'   # 06:47 UTC: half an hour after go-net's (06:17), so its report is fresh
+  workflow_dispatch:
+
+# Read the code and releases, open issues, write the Discussion; nothing else.
+permissions:
+  contents: read
+  issues: write
+  discussions: write
+
+concurrency:
+  group: vulncheck-daily
+  cancel-in-progress: false
+
+env:
+  GOWORK: 'off'
+
+jobs:
+  vulncheck:
+    name: govulncheck - main, the latest release, and go-net's report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The Go of go.mod's `go` line: the standard library findings for main are
+      # for the Go thelb is built with. The release binary carries its own.
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Install govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+      # Everything reaches the script through env, never interpolated into the
+      # shell: the webhook is a credential.
+      - name: Check, open issues, update the Discussion, report
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 -B -u .github/scripts/vulncheck-daily.py
