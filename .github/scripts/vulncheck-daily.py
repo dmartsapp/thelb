@@ -407,8 +407,10 @@ def main():
             url, changed = update_discussion(repo, status_of(vulns, errors), markdown)
             print("Discussion updated: %s%s" % (url, " (status changed: comment added)" if changed else ""))
         except (RuntimeError, KeyError, TypeError, ValueError) as e:
-            problems.append("the Security status discussion was not updated: %s" % str(e)[-300:])
-            markdown += "- the Security status discussion was not updated\n"
+            why = str(e)[-300:].replace("\n", " ")
+            problems.append("the Security status discussion was not updated: %s" % why)
+            print("::warning title=Discussion::not updated: %s" % why)
+            markdown += "- the Security status discussion was not updated: %s\n" % why
 
     print(markdown)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
