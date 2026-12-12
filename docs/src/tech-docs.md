@@ -41,7 +41,7 @@ git add docs && git commit
 git push origin main
 ```
 
-`--check` fails if a generated page or screenshot is stale, an internal link or `#anchor` is broken, a screenshot is no longer used, or a link to the published site (`https://dmartsapp.github.io/thelb/...`) in `README.md`, `CHANGELOG.md` or a page names a page that does not exist. The release workflow runs it too.
+`--check` fails if a generated page or screenshot is stale, an internal link or `#anchor` is broken, a screenshot is no longer used, or a link to the published site (`https://thelb.dmarts.app/...`) in `README.md`, `CHANGELOG.md` or a page names a page that does not exist. The release workflow runs it too.
 
 ## Screenshots
 
@@ -106,6 +106,6 @@ The Markdown is a small dialect: headings (`##`, `###`), lists, tables, inline c
 The repository's Pages setting builds from the `main` branch, folder `/`. Two small files at the repository root make that work:
 
 - **`.nojekyll`** tells GitHub Pages to serve the files as they are, without Jekyll.
-- **`index.html`** sends visitors from `https://dmartsapp.github.io/thelb/` to `docs/`.
+- **`index.html`** sends visitors from `https://thelb.dmarts.app/` to `docs/`.
 
 A push to `main` runs GitHub's own `pages-build-deployment`, and the change is live within a minute or two. Nothing in this repository's workflows builds the site, which is why the generated HTML is committed.

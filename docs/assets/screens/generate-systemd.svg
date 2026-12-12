@@ -11,7 +11,7 @@
 <text x="16" y="127">#   sudo systemctl daemon-reload &amp;&amp; sudo systemctl enable --now thelb-director</text>
 <text x="16" y="145">[Unit]</text>
 <text x="16" y="163">Description=theLB director</text>
-<text x="16" y="181">Documentation=https://dmartsapp.github.io/thelb/docs/systemd.html</text>
+<text x="16" y="181">Documentation=https://thelb.dmarts.app/docs/systemd.html</text>
 <text x="16" y="199">After=network-online.target</text>
 <text x="16" y="217">Wants=network-online.target</text>
 <text x="16" y="253">[Service]</text>
@@ -23,7 +23,7 @@
 <text x="16" y="361"># Longer than the other of two directors takes to stand alone after a crash -</text>
 <text x="16" y="379"># the control VIP's lease (6 s unless set) and about 15 s more: back sooner,</text>
 <text x="16" y="397"># with --bootstrap it could create a cluster of its own first. With a longer</text>
-<text x="16" y="415"># lease, lengthen it: https://dmartsapp.github.io/thelb/docs/directors.html#two-directors</text>
+<text x="16" y="415"># lease, lengthen it: https://thelb.dmarts.app/docs/directors.html#two-directors</text>
 <text x="16" y="433">RestartSec=30</text>
 <text x="16" y="451">WatchdogSec=30</text>
 <text x="16" y="469">TimeoutStopSec=30</text>

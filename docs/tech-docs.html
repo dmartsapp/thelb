@@ -55,7 +55,7 @@ index.html, .nojekyll     at the repository root; see Hosting</code></pre></div>
 <span class="tok-cmd">python3</span> docs/build.py <span class="tok-flag">--check</span>   <span class="tok-com"># pages current? every link and anchor good?</span>
 <span class="tok-cmd">git</span> add docs &amp;&amp; git commit
 <span class="tok-cmd">git</span> push origin main</code></pre></div>
-<p><code>--check</code> fails if a generated page or screenshot is stale, an internal link or <code>#anchor</code> is broken, a screenshot is no longer used, or a link to the published site (<code>https://dmartsapp.github.io/thelb/...</code>) in <code>README.md</code>, <code>CHANGELOG.md</code> or a page names a page that does not exist. The release workflow runs it too.</p>
+<p><code>--check</code> fails if a generated page or screenshot is stale, an internal link or <code>#anchor</code> is broken, a screenshot is no longer used, or a link to the published site (<code>https://thelb.dmarts.app/...</code>) in <code>README.md</code>, <code>CHANGELOG.md</code> or a page names a page that does not exist. The release workflow runs it too.</p>
 <h2 id="screenshots">Screenshots<a class="anchor" href="#screenshots" aria-label="Link to this section">#</a></h2>
 <p>Every screenshot is <strong>real output</strong> of the theLB binary, captured in the <a href="lab.html">lab</a> - never typed by hand.</p>
 <div class="codeblock lang-bash"><div class="codebar"><span class="codelabel">Shell</span></div><pre><code><span class="tok-cmd">make</span> screens                       <span class="tok-com"># on a Linux machine, as root, with the lab down</span>
@@ -85,7 +85,7 @@ nav: Directors and failover
 <ul><li><strong>Simple English.</strong> Short sentences, common words. Explain a term the first time it appears.</li><li><strong>Real output only.</strong> Examples and screenshots come from the real binary.</li><li><strong>What and why before how.</strong> The user pages explain; the Technical section goes deep.</li><li><strong>Exact facts.</strong> Defaults, limits and timings as the code has them.</li></ul>
 <h2 id="hosting">Hosting<a class="anchor" href="#hosting" aria-label="Link to this section">#</a></h2>
 <p>The repository's Pages setting builds from the <code>main</code> branch, folder <code>/</code>. Two small files at the repository root make that work:</p>
-<ul><li><strong><code>.nojekyll</code></strong> tells GitHub Pages to serve the files as they are, without Jekyll.</li><li><strong><code>index.html</code></strong> sends visitors from <code>https://dmartsapp.github.io/thelb/</code> to <code>docs/</code>.</li></ul>
+<ul><li><strong><code>.nojekyll</code></strong> tells GitHub Pages to serve the files as they are, without Jekyll.</li><li><strong><code>index.html</code></strong> sends visitors from <code>https://thelb.dmarts.app/</code> to <code>docs/</code>.</li></ul>
 <p>A push to <code>main</code> runs GitHub's own <code>pages-build-deployment</code>, and the change is live within a minute or two. Nothing in this repository's workflows builds the site, which is why the generated HTML is committed.</p>
 </article>
 <nav class="pager" aria-label="Pagination"><a class="prev" href="tech-release.html"><span>Previous</span>Releasing</a><span></span></nav>

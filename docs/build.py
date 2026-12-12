@@ -36,7 +36,7 @@ ROOT = DOCS.parent
 REPO_URL = "https://github.com/dmartsapp/thelb"
 # Where GitHub Pages publishes this repository. Pages serves the repository root as-is
 # (.nojekyll), so a URL under SITE_URL names a file at the same path in the repo.
-SITE_URL = "https://dmartsapp.github.io/thelb"
+SITE_URL = "https://thelb.dmarts.app"
 
 # Sidebar order. A page's front matter `section` picks its group and `order`
 # its position inside it.

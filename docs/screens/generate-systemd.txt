@@ -5,7 +5,7 @@ $ sudo thelb generate systemd director --vip 198.18.0.10 --port 7443 --bootstrap
 #   sudo systemctl daemon-reload && sudo systemctl enable --now thelb-director
 [Unit]
 Description=theLB director
-Documentation=https://dmartsapp.github.io/thelb/docs/systemd.html
+Documentation=https://thelb.dmarts.app/docs/systemd.html
 After=network-online.target
 Wants=network-online.target
 
@@ -17,7 +17,7 @@ Restart=always
 # Longer than the other of two directors takes to stand alone after a crash -
 # the control VIP's lease (6 s unless set) and about 15 s more: back sooner,
 # with --bootstrap it could create a cluster of its own first. With a longer
-# lease, lengthen it: https://dmartsapp.github.io/thelb/docs/directors.html#two-directors
+# lease, lengthen it: https://thelb.dmarts.app/docs/directors.html#two-directors
 RestartSec=30
 WatchdogSec=30
 TimeoutStopSec=30

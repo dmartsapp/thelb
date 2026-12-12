@@ -37,4 +37,4 @@ Flags:
 
 Run 'thelb <command> --help' for more about a command.
 
-Documentation: https://dmartsapp.github.io/thelb/
+Documentation: https://thelb.dmarts.app/

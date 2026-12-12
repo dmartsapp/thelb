@@ -13,21 +13,21 @@ theLB is a load balancer for Linux in one binary. Run it on your machines and th
 
 ## Documentation
 
-**[dmartsapp.github.io/thelb](https://dmartsapp.github.io/thelb/docs/)** - in simple English, with screenshots of the real output:
+**[thelb.dmarts.app](https://thelb.dmarts.app/docs/)** - in simple English, with screenshots of the real output:
 
-- [Install](https://dmartsapp.github.io/thelb/docs/install.html) and the [quick start](https://dmartsapp.github.io/thelb/docs/quickstart.html): one director, two backends and a service;
-- [Try it on one machine](https://dmartsapp.github.io/thelb/docs/lab.html): a whole cluster in network namespaces;
-- [Directors and failover](https://dmartsapp.github.io/thelb/docs/directors.html): the VIP lease, and what happens when a machine fails;
-- [Troubleshooting](https://dmartsapp.github.io/thelb/docs/troubleshooting.html) and the [commands](https://dmartsapp.github.io/thelb/docs/commands.html);
-- [How it works](https://dmartsapp.github.io/thelb/docs/tech-design.html), and the full [design](docs/design.md) with its [diagrams](docs/diagrams.md); [where the code is](docs/build-state.md).
+- [Install](https://thelb.dmarts.app/docs/install.html) and the [quick start](https://thelb.dmarts.app/docs/quickstart.html): one director, two backends and a service;
+- [Try it on one machine](https://thelb.dmarts.app/docs/lab.html): a whole cluster in network namespaces;
+- [Directors and failover](https://thelb.dmarts.app/docs/directors.html): the VIP lease, and what happens when a machine fails;
+- [Troubleshooting](https://thelb.dmarts.app/docs/troubleshooting.html) and the [commands](https://thelb.dmarts.app/docs/commands.html);
+- [How it works](https://thelb.dmarts.app/docs/tech-design.html), and the full [design](docs/design.md) with its [diagrams](docs/diagrams.md); [where the code is](docs/build-state.md).
 
 ## Status
 
-**v0.1.0-beta.1 - a beta, tested under attack, not yet for production** ([changelog](CHANGELOG.md)): directors forming a cluster with Raft - joining with a secret and an approval, the leader holding the control VIP, failover, two directors surviving either one's crash - and backends serving services through IPVS, by direct routing or IP-in-IP, with port mapping and health checks from both sides, shared across the directors. VIPs leased from the kernel, connection synchronisation, drift repair, `thelb status`, `doctor`, `generate` (systemd units, kernel parameters, the cluster's commands, Kubernetes manifests) and Prometheus metrics. **Kubernetes**: Services of type `LoadBalancer` and class `dmarts.app/thelb` get their VIPs from theLB, which sends their traffic straight to the nodes running their pods - nothing of theLB on the nodes; directors outside the cluster or on its nodes, under systemd or as a DaemonSet ([Kubernetes](https://dmartsapp.github.io/thelb/docs/kubernetes.html)). Linux only.
+**v0.1.0-beta.1 - a beta, tested under attack, not yet for production** ([changelog](CHANGELOG.md)): directors forming a cluster with Raft - joining with a secret and an approval, the leader holding the control VIP, failover, two directors surviving either one's crash - and backends serving services through IPVS, by direct routing or IP-in-IP, with port mapping and health checks from both sides, shared across the directors. VIPs leased from the kernel, connection synchronisation, drift repair, `thelb status`, `doctor`, `generate` (systemd units, kernel parameters, the cluster's commands, Kubernetes manifests) and Prometheus metrics. **Kubernetes**: Services of type `LoadBalancer` and class `dmarts.app/thelb` get their VIPs from theLB, which sends their traffic straight to the nodes running their pods - nothing of theLB on the nodes; directors outside the cluster or on its nodes, under systemd or as a DaemonSet ([Kubernetes](https://thelb.dmarts.app/docs/kubernetes.html)). Linux only.
 
 ## Releases
 
-Each [release](https://github.com/dmartsapp/thelb/releases) has the Linux binaries (amd64, arm, arm64), their SHA-256 sums, SBOMs (CycloneDX and SPDX), and attestations of their build provenance and SBOMs, and a container image of the same binaries, `ghcr.io/dmartsapp/thelb:<version>`, for directors in a Kubernetes cluster - see [Install](https://dmartsapp.github.io/thelb/docs/install.html) to download and check one, and [SECURITY.md](SECURITY.md) to report a vulnerability. Releases are tagged `vX.Y.Z` on `release/vX.Y` branches: the tag is the only thing that runs a workflow ([Releasing](https://dmartsapp.github.io/thelb/docs/tech-release.html)). The end-to-end test runs on a development machine before each release, not in CI.
+Each [release](https://github.com/dmartsapp/thelb/releases) has the Linux binaries (amd64, arm, arm64), their SHA-256 sums, SBOMs (CycloneDX and SPDX), and attestations of their build provenance and SBOMs, and a container image of the same binaries, `ghcr.io/dmartsapp/thelb:<version>`, for directors in a Kubernetes cluster - see [Install](https://thelb.dmarts.app/docs/install.html) to download and check one, and [SECURITY.md](SECURITY.md) to report a vulnerability. Releases are tagged `vX.Y.Z` on `release/vX.Y` branches: the tag is the only thing that runs a workflow ([Releasing](https://thelb.dmarts.app/docs/tech-release.html)). The end-to-end test runs on a development machine before each release, not in CI.
 
 ## Building and testing
 

@@ -18,7 +18,7 @@ import (
 //     flags:" for the root's, "Flags of thelb generate k8s:" for that one's;
 //   - a page may end with a link to its documentation (annDocs).
 
-const docsURL = "https://dmartsapp.github.io/thelb/"
+const docsURL = "https://thelb.dmarts.app/"
 
 // Annotations theLB puts on commands and flags.
 const (
