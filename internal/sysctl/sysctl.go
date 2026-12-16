@@ -17,7 +17,7 @@ var Root = "/proc/sys"
 
 // Read is a parameter's value: "net/ipv4/conf/all/arp_ignore".
 func Read(name string) (string, error) {
-	b, err := os.ReadFile(filepath.Join(Root, name))
+	b, err := os.ReadFile(filepath.Join(Root, name)) //nolint:gosec // G304: a kernel parameter under /proc/sys
 	if err != nil {
 		return "", fmt.Errorf("reading %s: %w", name, err)
 	}
@@ -26,7 +26,7 @@ func Read(name string) (string, error) {
 
 // Write sets a parameter.
 func Write(name, value string) error {
-	if err := os.WriteFile(filepath.Join(Root, name), []byte(value+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(Root, name), []byte(value+"\n"), 0o644); err != nil { //nolint:gosec // G306: a kernel parameter: /proc/sys keeps its own mode
 		return fmt.Errorf("setting %s to %s: %w", name, value, err)
 	}
 	return nil

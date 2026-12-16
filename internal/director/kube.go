@@ -984,7 +984,7 @@ func (p *plane) kubePlan(ctx context.Context, plan *Plan, vips *[]PlanVIP, seenV
 					s.log.Debug("an SCTP port of a Kubernetes Service skipped", "service", a.Key, "reason", why)
 					continue
 				}
-				ps := PlanService{Service: ipvs.Service{Addr: vip, Protocol: pnum, Port: uint16(sp.Port), Scheduler: "wrr"}}
+				ps := PlanService{Service: ipvs.Service{Addr: vip, Protocol: pnum, Port: uint16(sp.Port), Scheduler: "wrr"}} //nolint:gosec // G115: checked 0 to 65535 when the Service was read (Service.Problem)
 				for _, t := range targets {
 					var addr netip.Addr
 					for _, c := range t.addrs {
@@ -999,9 +999,9 @@ func (p *plane) kubePlan(ctx context.Context, plan *Plan, vips *[]PlanVIP, seenV
 					spec, target := "none", netip.AddrPortFrom(addr, 0)
 					switch {
 					case local:
-						spec, target = "http:/", netip.AddrPortFrom(addr, uint16(svc.Spec.HealthCheckNodePort))
+						spec, target = "http:/", netip.AddrPortFrom(addr, uint16(svc.Spec.HealthCheckNodePort)) //nolint:gosec // G115: checked 0 to 65535 when the Service was read (Service.Problem)
 					case proto == "tcp" && sp.NodePort > 0:
-						spec, target = "tcp", netip.AddrPortFrom(addr, uint16(sp.NodePort))
+						spec, target = "tcp", netip.AddrPortFrom(addr, uint16(sp.NodePort)) //nolint:gosec // G115: checked 0 to 65535 when the Service was read (Service.Problem)
 					}
 					key := spec + " " + target.String()
 					if spec == "none" {
@@ -1023,12 +1023,12 @@ func (p *plane) kubePlan(ctx context.Context, plan *Plan, vips *[]PlanVIP, seenV
 					if w > 0 {
 						serving[vip] = true
 					}
-					ps.Dests = append(ps.Dests, ipvs.Dest{Addr: addr, Port: uint16(sp.Port), Weight: uint32(w)})
+					ps.Dests = append(ps.Dests, ipvs.Dest{Addr: addr, Port: uint16(sp.Port), Weight: uint32(w)}) //nolint:gosec // G115: a checked port, and a count of endpoints
 					name := kubeLiveName(a.Key, vip, proto, sp.Port)
 					l := kubeLive{service: a.Key, vip: vip, proto: proto, port: sp.Port, node: t.name, addr: addr, weight: w, check: key}
 					live[name+"/"+t.name] = l
 					if old, seen := before[name+"/"+t.name]; !seen || (old.weight > 0) != (w > 0) {
-						at := netip.AddrPortFrom(addr, uint16(sp.Port))
+						at := netip.AddrPortFrom(addr, uint16(sp.Port)) //nolint:gosec // G115: checked 0 to 65535 when the Service was read (Service.Problem)
 						switch {
 						case w > 0:
 							s.log.OK("node serving", "service", a.Key, "vip", vip, "port", proto+"/"+fmt.Sprint(sp.Port), "node", t.name, "at", at, "weight", w)

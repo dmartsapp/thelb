@@ -105,7 +105,7 @@ const (
 
 var seq atomic.Uint32
 
-func init() { seq.Store(uint32(time.Now().UnixNano())) }
+func init() { seq.Store(uint32(time.Now().UnixNano())) } //nolint:gosec // G115: the low bits, as a starting sequence number
 
 func be32(v uint32) []byte { b := make([]byte, 4); binary.BigEndian.PutUint32(b, v); return b }
 func be16(v uint16) []byte { b := make([]byte, 2); binary.BigEndian.PutUint16(b, v); return b }
@@ -255,7 +255,7 @@ func clampRule(c Clamp) []byte {
 func chain(name, typ string, hook uint32, prio int32) message {
 	var h []byte
 	h = netlink.AppendAttr(h, hookNum, be32(hook))
-	h = netlink.AppendAttr(h, hookPrio, be32(uint32(prio)))
+	h = netlink.AppendAttr(h, hookPrio, be32(uint32(prio))) //nolint:gosec // G115: NFTA_HOOK_PRIORITY is a signed 32 bits, sent as its bits
 	var c []byte
 	c = netlink.AppendAttr(c, chainTable, str(Table))
 	c = netlink.AppendAttr(c, chainName, str(name))
@@ -331,14 +331,14 @@ func Exists() (bool, error) {
 				continue
 			}
 			if m.Header.Type == syscall.NLMSG_ERROR {
-				e := int32(binary.NativeEndian.Uint32(m.Data[0:4]))
+				e := int32(binary.NativeEndian.Uint32(m.Data[0:4])) //nolint:gosec // G115: nlmsgerr's error is a C int, read back as one
 				if e == 0 {
 					return found, nil
 				}
-				if syscall.Errno(-e) == syscall.ENOENT {
+				if syscall.Errno(-e) == syscall.ENOENT { //nolint:gosec // G115: the kernel sends the errno negated
 					return false, nil
 				}
-				return false, syscall.Errno(-e)
+				return false, syscall.Errno(-e) //nolint:gosec // G115: the kernel sends the errno negated
 			}
 			found = true
 		}
@@ -379,11 +379,11 @@ func Rules() (int, error) {
 			case syscall.NLMSG_DONE:
 				return n, nil
 			case syscall.NLMSG_ERROR:
-				e := int32(binary.NativeEndian.Uint32(m.Data[0:4]))
-				if e == 0 || syscall.Errno(-e) == syscall.ENOENT {
+				e := int32(binary.NativeEndian.Uint32(m.Data[0:4])) //nolint:gosec // G115: nlmsgerr's error is a C int, read back as one
+				if e == 0 || syscall.Errno(-e) == syscall.ENOENT {  //nolint:gosec // G115: the kernel sends the errno negated
 					return n, nil
 				}
-				return 0, syscall.Errno(-e)
+				return 0, syscall.Errno(-e) //nolint:gosec // G115: the kernel sends the errno negated
 			case subsysNFTables<<8 | msgNewRule:
 				n++
 			}
@@ -412,7 +412,7 @@ func header(typ, flags uint16, s uint32, parts ...[]byte) []byte {
 	}
 	b := make([]byte, syscall.NLMSG_HDRLEN, syscall.NLMSG_HDRLEN+len(body))
 	b = append(b, body...)
-	binary.NativeEndian.PutUint32(b[0:4], uint32(len(b)))
+	binary.NativeEndian.PutUint32(b[0:4], uint32(len(b))) //nolint:gosec // G115: the kernel refuses a message longer than its socket buffer, far below 4 GiB
 	binary.NativeEndian.PutUint16(b[4:6], typ)
 	binary.NativeEndian.PutUint16(b[6:8], flags)
 	binary.NativeEndian.PutUint32(b[8:12], s)
@@ -457,8 +457,8 @@ func batch(msgs []message) error {
 				continue
 			}
 			delete(want, r.Header.Seq)
-			if e := int32(binary.NativeEndian.Uint32(r.Data[0:4])); e != 0 {
-				errs = append(errs, syscall.Errno(-e))
+			if e := int32(binary.NativeEndian.Uint32(r.Data[0:4])); e != 0 { //nolint:gosec // G115: nlmsgerr's error is a C int, read back as one
+				errs = append(errs, syscall.Errno(-e)) //nolint:gosec // G115: the kernel sends the errno negated
 				// The transaction was refused as a whole: no more answers come.
 				return fmt.Errorf("nftables: %w", errors.Join(errs...))
 			}

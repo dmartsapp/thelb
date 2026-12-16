@@ -131,7 +131,7 @@ func flagSections(c *cobra.Command) string {
 			sections[title] = &strings.Builder{}
 			order = append(order, title)
 		}
-		sections[title].WriteString(text[f.Name])
+		sections[title].WriteString(text[f.Name]) //nolint:gosec // G104: a strings.Builder's writes do not fail
 	})
 	var b strings.Builder
 	for _, title := range order {

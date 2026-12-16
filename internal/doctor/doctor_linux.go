@@ -59,7 +59,7 @@ func release() string {
 		if c == 0 {
 			break
 		}
-		b = append(b, byte(c))
+		b = append(b, byte(c)) //nolint:gosec // G115: a C char, read back as a byte
 	}
 	return string(b)
 }
@@ -71,10 +71,10 @@ func module(name string) string {
 		return "loaded"
 	}
 	dir := "/lib/modules/" + release()
-	if b, err := os.ReadFile(dir + "/modules.builtin"); err == nil && strings.Contains(string(b), "/"+name+".ko") {
+	if b, err := os.ReadFile(dir + "/modules.builtin"); err == nil && strings.Contains(string(b), "/"+name+".ko") { //nolint:gosec // G304: the running kernel's module lists
 		return "built in"
 	}
-	if b, err := os.ReadFile(dir + "/modules.dep"); err == nil && strings.Contains(string(b), "/"+name+".ko") {
+	if b, err := os.ReadFile(dir + "/modules.dep"); err == nil && strings.Contains(string(b), "/"+name+".ko") { //nolint:gosec // G304: the running kernel's module lists
 		return "available"
 	}
 	return "missing"
@@ -215,7 +215,7 @@ func bootSysctls() map[string]bootValue {
 	paths = append(paths, "/etc/sysctl.conf")
 	out := map[string]bootValue{}
 	for _, p := range paths {
-		fh, err := os.Open(p)
+		fh, err := os.Open(p) //nolint:gosec // G304: sysctl's own configuration files
 		if err != nil {
 			continue
 		}
@@ -267,7 +267,7 @@ func command(name string, args ...string) (string, bool) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	b, err := exec.CommandContext(ctx, name, args...).CombinedOutput()
+	b, err := exec.CommandContext(ctx, name, args...).CombinedOutput() //nolint:gosec // G204: the doctor's own commands (systemctl, ufw, nft...), never input
 	return string(b), err == nil
 }
 
@@ -455,7 +455,7 @@ func inTheWay(f Facts) []Finding {
 func listeners(f Facts) []Finding {
 	ports := map[int]bool{}
 	for _, file := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
-		b, err := os.ReadFile(file)
+		b, err := os.ReadFile(file) //nolint:gosec // G304: /proc/net/tcp and tcp6
 		if err != nil {
 			continue
 		}
@@ -485,7 +485,7 @@ func listeners(f Facts) []Finding {
 }
 
 func dmi(name string) string {
-	b, _ := os.ReadFile("/sys/class/dmi/id/" + name)
+	b, _ := os.ReadFile("/sys/class/dmi/id/" + name) //nolint:gosec // G304: names of the doctor's own
 	return strings.TrimSpace(string(b))
 }
 

@@ -42,7 +42,7 @@ const maxFile = 1 << 20
 // pipe or a file that does not end.
 func readSmall(path string) ([]byte, error) {
 	// Without waiting for a writer: a FIFO is refused below, not waited on.
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0) //nolint:gosec // G304: the file root names, checked below
 	if err != nil {
 		return nil, err
 	}

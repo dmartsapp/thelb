@@ -98,7 +98,7 @@ func effective() (uint64, error) {
 // writable is whether a kernel parameter can be set: opened for writing, with
 // nothing written.
 func writable(path string) error {
-	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	f, err := os.OpenFile(path, os.O_WRONLY, 0) //nolint:gosec // G304: a kernel parameter under /proc/sys, opened and closed, nothing written
 	switch {
 	case err == nil:
 		return f.Close()
@@ -122,7 +122,7 @@ func found() string {
 			if c == 0 {
 				break
 			}
-			b = append(b, byte(c))
+			b = append(b, byte(c)) //nolint:gosec // G115: a C char, read back as a byte
 		}
 		release = string(b)
 	}

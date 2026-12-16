@@ -1,0 +1,28 @@
+# golangci-lint, as make lint and the release's check run it.
+version: "2"
+
+# Every finding, not the first few of each kind.
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  # The default set (errcheck, govet, ineffassign, staticcheck, unused), and
+  # gosec: the security checks run on every change, not once in a while. A
+  # finding that is safe by design says why beside it, in a //nolint:gosec
+  # comment.
+  enable:
+    - gosec
+  exclusions:
+    rules:
+      # Tests are not shipped: their files, servers and conversions are made
+      # up on purpose.
+      - path: '_test\.go$'
+        linters:
+          - gosec
+      # Nor are the lab's programs: the attacker, the black-box runner and the
+      # stand-in Kubernetes API. They dial, write and read what the lab tells
+      # them to.
+      - path: '^test/'
+        linters:
+          - gosec

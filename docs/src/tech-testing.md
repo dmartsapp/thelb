@@ -23,7 +23,7 @@ nav: Testing
 make check
 ```
 
-It runs, in order: `gofmt` (fails on any unformatted file), `go vet` for this platform and for Linux, `go test -race` on every package, `golangci-lint` (an exact version, so results do not change under you) and `govulncheck`. Every change must pass it.
+It runs, in order: `gofmt` (fails on any unformatted file), `go vet` for this platform and for Linux, `go test -race` on every package, `golangci-lint` (an exact version, so results do not change under you; with [gosec](https://github.com/securego/gosec), the security checks, on the Linux files and the rest - see `.golangci.yml`) and `govulncheck`. Every change must pass it.
 
 The unit tests run on any system - macOS too. Linux-only code is behind build tags, so it is vetted for Linux even on a Mac.
 

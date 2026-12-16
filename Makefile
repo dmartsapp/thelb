@@ -76,9 +76,11 @@ test:
 	@echo "==> go test -race"
 	@$(GO) test -race -count=1 -timeout 5m ./...
 
+# lint: golangci-lint with gosec (.golangci.yml), for the Linux files and the
+# rest: a file built for one system only is linted only when GOOS is that one.
 lint:
-	@echo "==> golangci-lint"
-	@$(GOLANGCI_LINT) run ./...
+	@echo "==> golangci-lint (gosec included), Linux and macOS files"
+	@for os in linux darwin; do GOOS=$$os $(GOLANGCI_LINT) run ./... || exit 1; done
 
 vuln:
 	@echo "==> govulncheck"

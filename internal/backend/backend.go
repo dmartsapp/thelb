@@ -340,7 +340,7 @@ func (b *agent) syncCheckers() {
 // healthy after two successes, unhealthy after three failures.
 func (b *agent) checkOffer(ctx context.Context, c *checker) {
 	o, st := c.offer, c.state
-	target := netip.AddrPortFrom(b.local.Prefix.Addr(), uint16(o.Port))
+	target := netip.AddrPortFrom(b.local.Prefix.Addr(), uint16(o.Port)) //nolint:gosec // G115: a port, checked 1 to 65535 where it came in
 	t := time.NewTicker(check.Every)
 	defer t.Stop()
 	for {
@@ -658,7 +658,7 @@ func (b *agent) obey(as []api.Assignment) {
 			vips = append(vips, v)
 		}
 		if a.AppPort != 0 && a.AppPort != a.Port {
-			maps = append(maps, nft.Map{VIP: v, Proto: a.Proto, Port: uint16(a.Port), AppPort: uint16(a.AppPort)})
+			maps = append(maps, nft.Map{VIP: v, Proto: a.Proto, Port: uint16(a.Port), AppPort: uint16(a.AppPort)}) //nolint:gosec // G115: ports, checked 0 to 65535 when the assignment came in
 		}
 		if a.Tunnel {
 			tunnel = true

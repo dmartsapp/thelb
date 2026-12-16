@@ -109,7 +109,7 @@ func Fields(kv ...any) string {
 			parts = append(parts, key+"=!MISSING")
 			break
 		}
-		parts = append(parts, key+"="+value(kv[i+1]))
+		parts = append(parts, key+"="+value(kv[i+1])) //nolint:gosec // G602: i+1 < len(kv), checked above
 	}
 	return strings.Join(parts, " ")
 }

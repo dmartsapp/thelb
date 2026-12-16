@@ -35,7 +35,7 @@ theLB is Linux only, and built with Go 1.27.4 or later. `make` is the one place 
 
 ```text
 make build                         # bin/thelb.linux.amd64, .arm and .arm64
-make check                         # gofmt, go vet, go test -race, golangci-lint v2.15.0, govulncheck
+make check                         # gofmt, go vet, go test -race, golangci-lint v2.15.0 with gosec, govulncheck
 make e2e                           # the kernel tests, and the binary in a lab of network namespaces (Linux, passwordless sudo)
 make e2e-k8s                       # the Kubernetes provider in a lab, against a stand-in API server (make e2e runs it too)
 make remote-check REMOTE=<host>    # make check on a Linux machine, over ssh

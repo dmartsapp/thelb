@@ -46,9 +46,9 @@ func unsafeRune(r rune) bool {
 	switch {
 	case unicode.IsControl(r):
 		return true
-	case r == ' ' || r == ' ':
+	case r == '\u2028' || r == '\u2029':
 		return true
-	case r >= '‪' && r <= '‮', r >= '⁦' && r <= '⁩', r == '‎', r == '‏', r == '؜':
+	case r >= '\u202a' && r <= '\u202e', r >= '\u2066' && r <= '\u2069', r == '\u200e', r == '\u200f', r == '\u061c':
 		return true
 	case r == utf8.RuneError:
 		return true

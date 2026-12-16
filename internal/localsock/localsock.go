@@ -111,10 +111,10 @@ func Listen(dir string, h Handler, log *logx.Logger) (*Server, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("creating %s: %w", dir, err)
 	}
-	if err := os.Chmod(dir, 0o700); err != nil {
+	if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // G302: a directory: x is what lets its owner in
 		return nil, fmt.Errorf("%s: %w", dir, err)
 	}
-	lock, err := os.OpenFile(filepath.Join(dir, lockName), os.O_RDWR|os.O_CREATE, 0o600)
+	lock, err := os.OpenFile(filepath.Join(dir, lockName), os.O_RDWR|os.O_CREATE, 0o600) //nolint:gosec // G304: our run directory, and a name of our own
 	if err != nil {
 		return nil, fmt.Errorf("opening the lock in %s: %w", dir, err)
 	}
@@ -202,7 +202,7 @@ func (s *Server) handle(c *net.UnixConn) {
 	_ = c.SetDeadline(time.Now().Add(deadline))
 	answer := func(r Response) {
 		r.V = Version
-		_ = json.NewEncoder(c).Encode(r)
+		_ = json.NewEncoder(c).Encode(r) //nolint:gosec // G117: a secret goes only to root, who asked for it
 	}
 	uid, err := s.PeerUID(c)
 	if err != nil || uid != 0 {

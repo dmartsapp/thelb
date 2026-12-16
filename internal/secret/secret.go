@@ -143,7 +143,7 @@ func Load(path string) (Secret, error) {
 	// Read the file just checked, and only that: opened without following a
 	// symbolic link, without waiting for a writer, and the same file - so
 	// nothing put in its place since the check is read.
-	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0) //nolint:gosec // G304: the secret file root names, checked above
 	if err != nil {
 		return Secret{}, fmt.Errorf("secret file %s: %w", path, err)
 	}
@@ -172,7 +172,7 @@ func CreateExclusive(path string, s Secret) error {
 	if s.IsZero() {
 		return errors.New("refusing to write an empty secret")
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) //nolint:gosec // G304: the file root names; O_EXCL: never one already there
 	if err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return fmt.Errorf("secret file %s already exists: theLB never overwrites one", path)
@@ -196,7 +196,7 @@ func CreateExclusive(path string, s Secret) error {
 // syncDir makes a new file's directory entry durable; a failure here is not
 // worth failing for, the file itself is.
 func syncDir(dir string) {
-	d, err := os.Open(dir)
+	d, err := os.Open(dir) //nolint:gosec // G304: the directory of a file just written
 	if err != nil {
 		return
 	}

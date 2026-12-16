@@ -8,6 +8,7 @@ Notable changes to theLB, newest first. Versions follow [semantic versioning](ht
   - a probe for VIPs of both families asks IPv4 and IPv6 at once: before, IPv4 VIPs that no one held used up the whole wait, and IPv6 VIPs were never asked;
   - a director reads the gateway from the routing table of the network namespace it runs in.
 - Go 1.27.5.
+- **gosec in every check**: `make check`, and the release's check with it, runs the [gosec](https://github.com/securego/gosec) security checks on the Linux files and the rest (`.golangci.yml`); what is safe by design says why beside it. The characters `safe` refuses because they reorder text are now written in its source as escapes, not as themselves.
 
 ## v0.1.0-beta.1 - 2026-11-27
 

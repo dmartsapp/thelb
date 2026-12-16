@@ -407,7 +407,7 @@ func (p *plane) step(ctx context.Context) error {
 			vips = append(vips, PlanVIP{Addr: vip, Interface: ifname})
 		}
 		proto, _ := ipvs.ProtoNumber(v.Proto)
-		plan.Services = append(plan.Services, PlanService{Service: ipvs.Service{Addr: vip, Protocol: proto, Port: uint16(v.Port), Scheduler: v.Scheduler}})
+		plan.Services = append(plan.Services, PlanService{Service: ipvs.Service{Addr: vip, Protocol: proto, Port: uint16(v.Port), Scheduler: v.Scheduler}}) //nolint:gosec // G115: a port, checked 1 to 65535 where it came in
 		byKey[v.Name] = len(plan.Services) - 1
 	}
 
@@ -435,7 +435,7 @@ func (p *plane) step(ctx context.Context) error {
 			}
 		}
 		// One check of a backend's application, however many services it serves.
-		target := netip.AddrPortFrom(addr, uint16(a.Port))
+		target := netip.AddrPortFrom(addr, uint16(a.Port)) //nolint:gosec // G115: a port, checked 1 to 65535 where it came in
 		probeKey := spec + " " + target.String()
 		wantProbers[probeKey], wantAssigned[key] = true, true
 		dirOK := p.check(ctx, probeKey, spec, target, a.Healthy, checkers, wantProbers, given)
@@ -459,9 +459,9 @@ func (p *plane) step(ctx context.Context) error {
 		if ready != a.Healthy {
 			if err := s.apply(cluster.TypeHealth, s.n.cfg.Name, cluster.Health{Service: a.Service, Node: a.Node, Healthy: ready}); err == nil {
 				if ready {
-					s.log.OK("backend serving", "service", a.Service, "node", a.Node, "at", netip.AddrPortFrom(addr, uint16(a.Port)), "weight", a.Weight)
+					s.log.OK("backend serving", "service", a.Service, "node", a.Node, "at", netip.AddrPortFrom(addr, uint16(a.Port)), "weight", a.Weight) //nolint:gosec // G115: a port, checked 1 to 65535 where it came in
 				} else {
-					s.log.Warn("backend not serving: weight 0", "service", a.Service, "node", a.Node, "at", netip.AddrPortFrom(addr, uint16(a.Port)), "reason", p.why(a, n, ps.Addr, checkIns, beats, dirOK))
+					s.log.Warn("backend not serving: weight 0", "service", a.Service, "node", a.Node, "at", netip.AddrPortFrom(addr, uint16(a.Port)), "reason", p.why(a, n, ps.Addr, checkIns, beats, dirOK)) //nolint:gosec // G115: a port, checked 1 to 65535 where it came in
 				}
 			}
 		}
@@ -786,7 +786,7 @@ func (s *session) liveNow(brief bool) ([]api.CheckIn, []api.Live, []api.Own) {
 		vip, _ := netip.ParseAddr(vips[a.Service])
 		proto, _ := ipvs.ProtoNumber(v.Proto)
 		addr, _ := netip.ParseAddr(nodes[a.Node].Address)
-		st := stats[DestKey(ipvs.Service{Addr: vip, Protocol: proto, Port: uint16(v.Port)}, netip.AddrPortFrom(addr, uint16(v.Port)))]
+		st := stats[DestKey(ipvs.Service{Addr: vip, Protocol: proto, Port: uint16(v.Port)}, netip.AddrPortFrom(addr, uint16(v.Port)))] //nolint:gosec // G115: a port, checked 1 to 65535 where it came in
 		l.Conns, l.Packets, l.Bytes, l.Active, l.Inactive = st.Conns, st.Packets, st.Bytes, st.Active, st.Inactive
 		live = append(live, l)
 	}
@@ -820,7 +820,7 @@ func (s *session) liveNow(brief bool) ([]api.CheckIn, []api.Live, []api.Own) {
 		}
 		p.mu.Unlock()
 		pnum, _ := ipvs.ProtoNumber(v.proto)
-		st := stats[DestKey(ipvs.Service{Addr: v.vip, Protocol: pnum, Port: uint16(v.port)}, netip.AddrPortFrom(v.addr, uint16(v.port)))]
+		st := stats[DestKey(ipvs.Service{Addr: v.vip, Protocol: pnum, Port: uint16(v.port)}, netip.AddrPortFrom(v.addr, uint16(v.port)))] //nolint:gosec // G115: a port, checked 1 to 65535 where it came in
 		l.Conns, l.Packets, l.Bytes, l.Active, l.Inactive = st.Conns, st.Packets, st.Bytes, st.Active, st.Inactive
 		live = append(live, l)
 	}
@@ -938,7 +938,7 @@ func (s *session) known() Plan {
 				continue
 			}
 			proto, _ := ipvs.ProtoNumber(v.Proto)
-			plan.Services = append(plan.Services, PlanService{Service: ipvs.Service{Addr: vip, Protocol: proto, Port: uint16(v.Port), Scheduler: v.Scheduler}})
+			plan.Services = append(plan.Services, PlanService{Service: ipvs.Service{Addr: vip, Protocol: proto, Port: uint16(v.Port), Scheduler: v.Scheduler}}) //nolint:gosec // G115: a port, checked 1 to 65535 where it came in
 		}
 		for _, n := range st.Nodes {
 			if n.Role != "backend" {

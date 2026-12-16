@@ -45,7 +45,7 @@ func ParseConns(table string) []Conn {
 					ok = false
 					return netip.AddrPort{}
 				}
-				return netip.AddrPortFrom(netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}), uint16(p))
+				return netip.AddrPortFrom(netip.AddrFrom4([4]byte{byte(v >> 24), byte(v >> 16), byte(v >> 8), byte(v)}), uint16(p)) //nolint:gosec // G115: parsed as 32 and 16 bits above
 			}
 			a, err := netip.ParseAddr(addr)
 			if err != nil {

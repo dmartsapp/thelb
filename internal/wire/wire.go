@@ -229,7 +229,7 @@ func JoinConfig(vip netip.Addr, got *Cluster) *tls.Config {
 	return &tls.Config{
 		MinVersion:         tls.VersionTLS13,
 		NextProtos:         []string{ALPNJoin},
-		InsecureSkipVerify: true, // verified below, against the CA in the chain
+		InsecureSkipVerify: true, //nolint:gosec // G402: a joiner has no CA yet: VerifyConnection checks the chain against the CA it ends in, and the proofs check that it is the right cluster
 		VerifyConnection: func(cs tls.ConnectionState) error {
 			chain := cs.PeerCertificates
 			if len(chain) < 2 {

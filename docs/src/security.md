@@ -78,6 +78,8 @@ theLB checks what it is given where it comes in, and quotes or cleans it where i
 | `status`, `doctor`, errors | Control characters shown as `?`. |
 | Metrics | Label values escaped as Prometheus reads them. |
 
+The code is checked too: every change passes `make check`, whose lint includes [gosec](https://github.com/securego/gosec), the security checks for Go, on the Linux files and the rest. A finding that is safe by design says why beside it, in a `//nolint:gosec` comment; any other fails the check, and the release with it.
+
 ## What is in scope
 
 theLB's own code: the cluster's protocol (mutual TLS 1.3, the join proof, approvals, certificates, revocation), the local socket's authorisation, how secrets are read and kept out of logs, the kernel state it writes, and the metrics endpoint.
