@@ -4,11 +4,11 @@ Notable changes to theLB, newest first. Versions follow [semantic versioning](ht
 
 ## Unreleased
 
-- **The kernel code moved to go-net**: theLB's netlink, address, interface, neighbour, ARP / neighbour discovery and IPVS code is now [go-net](https://github.com/dmartsapp/go-net)'s `netlink`, `addr`, `iface`, `neigh`, `route` and `ipvs` modules (v0.3.1; `netlink` and `route` v0.3.0; `ipvs` v0.3.2, which keeps a backend added at weight 0 at 0 until its checks pass), which shint shares. theLB behaves as before, with two fixes from the move:
+- **The kernel code moved to go-net**: theLB's netlink, address, interface, neighbour, ARP / neighbour discovery and IPVS code is now [go-net](https://github.com/dmartsapp/go-net)'s `netlink`, `addr`, `iface`, `neigh`, `route` and `ipvs` modules (`addr` v0.3.3, `iface` and `ipvs` v0.3.4, `neigh`, `netlink` and `route` v0.3.2; `ipvs` keeps a backend added at weight 0 at 0 until its checks pass), which shint shares. theLB behaves as before, with two fixes from the move:
   - a probe for VIPs of both families asks IPv4 and IPv6 at once: before, IPv4 VIPs that no one held used up the whole wait, and IPv6 VIPs were never asked;
   - a director reads the gateway from the routing table of the network namespace it runs in.
 - Go 1.27.5.
-- **gosec in every check**: `make check`, and the release's check with it, runs the [gosec](https://github.com/securego/gosec) security checks on the Linux files and the rest (`.golangci.yml`); what is safe by design says why beside it. The characters `safe` refuses because they reorder text are now written in its source as escapes, not as themselves.
+- **gosec in every check**: `make check`, and the release's check with it, runs the [gosec](https://github.com/securego/gosec) security checks on the Linux files and the rest (`.golangci.yml`); what is safe by design says why beside it. The characters `safe` refuses because they reorder text are now written in its source as escapes, not as themselves. The go-net versions above carry what gosec found there: a value that could wrap - a netlink attribute's length, an MTU, an interface index, a route's metric, an IPVS persistence - fails instead.
 
 ## v0.1.0-beta.1 - 2026-11-27
 

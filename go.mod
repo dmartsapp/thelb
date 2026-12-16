@@ -3,12 +3,12 @@ module github.com/dmartsapp/thelb
 go 1.27.5
 
 require (
-	github.com/dmartsapp/go-net/addr v0.3.1
-	github.com/dmartsapp/go-net/iface v0.3.1
-	github.com/dmartsapp/go-net/ipvs v0.3.2
-	github.com/dmartsapp/go-net/neigh v0.3.1
-	github.com/dmartsapp/go-net/netlink v0.3.0
-	github.com/dmartsapp/go-net/route v0.3.0
+	github.com/dmartsapp/go-net/addr v0.3.3
+	github.com/dmartsapp/go-net/iface v0.3.4
+	github.com/dmartsapp/go-net/ipvs v0.3.4
+	github.com/dmartsapp/go-net/neigh v0.3.2
+	github.com/dmartsapp/go-net/netlink v0.3.2
+	github.com/dmartsapp/go-net/route v0.3.2
 	github.com/hashicorp/go-hclog v1.6.3
 	github.com/hashicorp/raft v1.8.0
 	github.com/spf13/cobra v1.10.2
